@@ -1,0 +1,545 @@
+import {
+  animate,
+  motion,
+  motionValue,
+  useMotionTemplate,
+  useMotionValue,
+  useTransform,
+  type MotionValue,
+  type PanInfo,
+} from 'motion/react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import eye from '../assets/booklet/eye.webp'
+import hand from '../assets/booklet/hand.webp'
+import scales from '../assets/booklet/scales.webp'
+import cover from '../assets/booklet/cover.webp'
+import paper from '../assets/booklet/paper.jpg'
+import { Leaf } from '../components/booklet/Leaf.tsx'
+import { CoverFront, CoverInside, FillerPage, Paper } from '../components/booklet/Pages.tsx'
+import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
+import { Redact } from '../components/Redact.tsx'
+import { FoxIcon, MenuIcon } from '../components/Icons.tsx'
+import { TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
+import { requestMotionAccess } from '../components/foil/motionAccess.ts'
+
+/**
+ * Figma: "Booklet 1" (1288:991) → open page "Player 1 Accept (One)" (1121:9163).
+ *
+ * Sequence: the handbook falls straight down from above, slightly askew, bounces on an
+ * invisible desk and settles exactly as framed in "Booklet 1" → a beat to read the cover →
+ * one smooth opening to the first mission page, with the camera pushing in to the mockup's
+ * open-book framing as the pages turn → the text is un-redacted → the pagination appears.
+ *
+ * Then the mission pages can be swiped: drag a page and it lifts and follows your finger;
+ * let go before the threshold and it springs back, past it (or with a flick) and it turns.
+ *
+ * Built with CSS 3D + Motion: a perspective stage, a "camera" layer, and leaves hinged at
+ * the spine. No WebGL.
+ */
+
+const ease = [0.22, 1, 0.36, 1] as const
+const LEAF_GAP = 0.8 // px between stacked leaves
+
+// Camera framings (scale is relative to the page's zoomed-in size).
+const CLOSED = { s: 275 / PAGE_W, y: 0 } // "Booklet 1": cover 275 × 444, centred, upright
+const PAGE = { s: 1.02, y: -48, turn: 3 } // "Player 1 Accept (One)": open page, turned 3°
+
+const FALL = 0.67 // seconds for the drop, bounce and settle
+const COVER_BEAT = 1.2 // seconds to read the cover before it opens
+
+// Swiping between mission pages.
+const SWIPE = {
+  distance: 280, // px of drag for a full page turn
+  commit: 0.22, // fraction of `distance` (~60px) past which letting go turns the page
+  flick: 450, // px/s: a quick flick turns the page even below the threshold
+  maxLift: 0.35, // how far a page follows the finger before you let go (keeps it in frame)
+  bend: 14, // floppiness of a swiped page
+  turn: 0.42, // seconds to finish a committed turn
+}
+
+/**
+ * Mission pages, all in the layout of the Figma mockup: an emblem, then groups of lines.
+ * `display` lines are TAY Dreamboat (the big words), `serif` lines are Prelom.
+ *   Page 1: "Player 1 Accept (One)" (1121:9163)
+ *   Page 2: words and emblem from "Player 1 Accept (Two)" (1135:9538)
+ *   Page 3: words and emblem from "Player 1 Accept (Three)" (1135:9578)
+ */
+type Line = { style: 'serif' | 'display'; text: string }
+type Mission = { emblem: keyof typeof EMBLEMS; groups: Line[][] }
+const EMBLEMS = { eye, hand, scales }
+const serif = (text: string): Line => ({ style: 'serif', text })
+const display = (text: string): Line => ({ style: 'display', text })
+const MISSIONS: Mission[] = [
+  {
+    emblem: 'eye',
+    groups: [[serif('A known'), display('OPERATIVE'), serif('has taken a keen interest in you.')]],
+  },
+  {
+    emblem: 'hand',
+    groups: [
+      [display('CHARM'), serif('them.')],
+      [display('MANIPULATE'), serif('them.')],
+      [display('OUTMANEUVER'), serif('them.')], // Figma has the typo "OUTMANUEVER"
+    ],
+  },
+  {
+    emblem: 'scales',
+    groups: [[display('CONVERSATION'), serif('is your greatest'), serif('weapon.')]],
+  },
+]
+
+type LeafState = { progress: MotionValue<number>; flop: MotionValue<number> }
+
+// CTA colour states (Figma variables).
+const CTA = {
+  muted: {
+    backgroundColor: '#1b1b1b', // Black Tape
+    borderColor: '#1b1b1b',
+    color: '#d70c3e', // Commie Red
+    boxShadow: '0 8px 24px -6px rgba(0,0,0,0.6)',
+  },
+  live: {
+    backgroundColor: '#d70c3e', // Commie Red
+    borderColor: '#d70c3e',
+    color: '#f0e1d4', // Case File Beige
+    boxShadow: '0 8px 24px -6px rgba(215,12,62,0.55)',
+  },
+}
+type LeafDef =
+  | { kind: 'cover' }
+  | { kind: 'filler'; seed: number }
+  | { kind: 'mission'; index: number }
+
+export function Booklet({ onAccept }: { onAccept?: () => void }) {
+  return <BookletScene onAccept={onAccept} />
+}
+
+function BookletScene({ onAccept }: { onAccept?: () => void }) {
+  // Camera
+  const camS = useMotionValue(CLOSED.s)
+  const camY = useMotionValue(CLOSED.y)
+  const tilt = useMotionValue(SCENE.tilt)
+  const turn = useMotionValue(SCENE.turn)
+  // Booklet on the table
+  const groupX = useMotionValue(-PAGE_W / 2) // spine position; -W/2 centres the closed cover
+  const groupZ = useMotionValue(700) // height above the table, for the drop
+  const spin = useMotionValue(-9) // slightly askew as it falls…
+  const tip = useMotionValue(12) // …and tipped, so one edge lands first
+  const sceneOpacity = useMotionValue(0)
+
+  const [revealed, setRevealed] = useState(false) // camera has arrived on page 1
+  const [interactive, setInteractive] = useState(false) // swiping allowed
+  const [active, setActive] = useState(0) // mission page currently showing
+  const [seen, setSeen] = useState(0) // furthest mission page shown (its text stays revealed)
+
+  // Leaves from the top of the stack down: cover, fillers, then every mission page but the
+  // last. The last mission page is the base of the right-hand stack and never turns.
+  const defs = useMemo<LeafDef[]>(
+    () => [
+      { kind: 'cover' },
+      ...Array.from({ length: SCENE.fillers }, (_, i) => ({ kind: 'filler' as const, seed: i * 2 + 1 })),
+      ...MISSIONS.map((_, index) => ({ kind: 'mission' as const, index })),
+    ],
+    [],
+  )
+  const leafCount = defs.length
+  const leaves = useLeafStates(leafCount)
+  const firstMissionLeaf = 1 + SCENE.fillers
+  const missionLeaf = (page: number) => leaves[firstMissionLeaf + page]
+  const baseVisibility = useTransform(leaves[leafCount - 1].progress, (p) => (p > 0 ? 'visible' : 'hidden'))
+
+  useEffect(() => {
+    let cancelled = false
+    const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000))
+
+    const run = async () => {
+      await Promise.all([document.fonts.ready, decode(cover), decode(paper), decode(eye)])
+      if (cancelled) return
+
+      // 1. Falls straight down from above, slightly askew; one edge hits the desk first,
+      //    it bounces and settles flat into the "Booklet 1" framing.
+      animate(sceneOpacity, 1, { duration: 0.12 })
+      animate(spin, [-9, -2, 0], { duration: FALL * 0.9, times: [0, 0.55, 1], ease: 'easeOut' })
+      animate(tip, [12, 0, -3, 0], { duration: FALL * 0.95, times: [0, 0.5, 0.7, 1], ease: 'easeOut' })
+      await animate(groupZ, [700, 0, 26, 0, 6, 0], {
+        duration: FALL,
+        times: [0, 0.46, 0.62, 0.77, 0.89, 1],
+        ease: ['easeIn', 'easeOut', 'easeIn', 'easeOut', 'easeIn'],
+      })
+      if (cancelled) return
+
+      // 2. A beat to read the cover.
+      await wait(COVER_BEAT)
+      if (cancelled) return
+
+      // 3. One continuous opening to the first mission page: the filler pages start lifting
+      //    while the cover is still turning (each trailing the one above, so none overtakes
+      //    it), and the camera pushes in to the mockup's open-page framing as they turn.
+      // The opening always lasts the same time (last page lands at OPEN.end), however many
+      // filler pages there are: fewer pages are spread out and turn a little slower.
+      const OPEN = { cover: 0.85, firstPage: 0.28, page: 0.62, end: 1.18 }
+      const stagger = SCENE.fillers > 1 ? (OPEN.end - OPEN.firstPage - OPEN.page) / (SCENE.fillers - 1) : 0
+      const lastPageEnds = OPEN.end
+      const push = { duration: Math.max(1.3, lastPageEnds + 0.25), ease, delay: 0.15 }
+      // Page 1's text starts un-redacting halfway between the last page landing and the
+      // camera fully settling (the camera's slow ease-out tail would otherwise hold it up).
+      const pushEnds = push.delay + push.duration
+      const revealAt = OPEN.end + (pushEnds - OPEN.end) * 0.375 // tuned: bars lift ~0.25s after the last page lands (was ~0.5s)
+      wait(revealAt).then(() => {
+        if (!cancelled) setRevealed(true)
+      })
+      await Promise.all([
+        turnLeaf(leaves[0], 1, OPEN.cover, 6), // card cover: stiffer bend
+        ...leaves
+          .slice(1, firstMissionLeaf)
+          .map((leaf, i) =>
+            wait(OPEN.firstPage + i * stagger).then(() => turnLeaf(leaf, 1, OPEN.page, 22)), // thin pages: floppy
+          ),
+        animate(camS, PAGE.s, push),
+        animate(camY, PAGE.y, push),
+        animate(tilt, SCENE.level ? 0 : SCENE.tilt, push),
+        animate(turn, PAGE.turn + SCENE.turn, push),
+      ])
+      if (cancelled) return
+
+      // 4. Page 1 is un-redacting (see revealAt); the pagination appears and swiping is enabled.
+      await wait(0.9)
+      if (!cancelled) setInteractive(true)
+    }
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- Swiping between mission pages ----
+  const drag = useRef<{ leaf: LeafState; dir: 1 | -1 } | null>(null)
+  const busy = useRef(false)
+
+  const onPan = (_: unknown, info: PanInfo) => {
+    if (!interactive || busy.current) return
+    const dx = info.offset.x
+    if (!drag.current) {
+      if (Math.abs(dx) < 6) return
+      // Drag left → turn the current page forward. Drag right → bring the previous one back.
+      if (dx < 0 && active < MISSIONS.length - 1) drag.current = { leaf: missionLeaf(active), dir: 1 }
+      else if (dx > 0 && active > 0) drag.current = { leaf: missionLeaf(active - 1), dir: -1 }
+      else return
+    }
+    const { leaf, dir } = drag.current
+    const amount = Math.max(0, (dir === 1 ? -dx : dx) / SWIPE.distance)
+    const lift = Math.min(SWIPE.maxLift, amount)
+    leaf.progress.set(dir === 1 ? lift : 1 - lift)
+  }
+
+  const onPanEnd = async (_: unknown, info: PanInfo) => {
+    const current = drag.current
+    drag.current = null
+    if (!current) return
+    const { leaf, dir } = current
+    const amount = (dir === 1 ? -info.offset.x : info.offset.x) / SWIPE.distance
+    const flicked = dir === 1 ? info.velocity.x < -SWIPE.flick : info.velocity.x > SWIPE.flick
+    busy.current = true
+    if (amount > SWIPE.commit || flicked) {
+      // Commit: finish the turn; the newly shown page starts un-redacting part-way through it.
+      const turning = turnLeaf(leaf, dir === 1 ? 1 : 0, SWIPE.turn, SWIPE.bend)
+      await new Promise((r) => setTimeout(r, SWIPE.turn * 400)) // tuned: bars lift ~0.25s after release (was ~0.5s)
+      const next = active + dir
+      setActive(next)
+      setSeen((s) => Math.max(s, next))
+      await turning
+    } else {
+      // Not far enough: the page drops back where it was.
+      await animate(leaf.progress, dir === 1 ? 0 : 1, { type: 'spring', stiffness: 320, damping: 24 })
+    }
+    busy.current = false
+  }
+
+  const camera = useMotionTemplate`translate3d(0px, ${camY}px, 0) scale(${camS}) rotateX(${tilt}deg) rotateZ(${turn}deg)`
+
+  // The page block's edges only show when the booklet is tipped or the table is tilted; seen
+  // flat-on they'd be edge-on hairlines with a square corner poking past the rounded cover.
+  const edgesVisibility = useTransform([tip, tilt], ([a, b]: number[]): string =>
+    Math.abs(a) > 0.5 || Math.abs(b) > 0.5 ? 'visible' : 'hidden',
+  )
+
+  const [accepting, setAccepting] = useState(false)
+  const accept = async () => {
+    if (accepting) return
+    // iOS only grants tilt access from inside a tap, so ask now (the foil's lighting uses it).
+    void requestMotionAccess()
+    setAccepting(true)
+    busy.current = true
+    // Turn every remaining mission page (just the last, if you're on it), revealing the tactic page.
+    const remaining = MISSIONS.map((_, i) => i).filter((i) => i >= active)
+    await Promise.all(
+      remaining.map((page, n) =>
+        new Promise((r) => setTimeout(r, n * 120)).then(() => turnLeaf(missionLeaf(page), 1, 0.8, SWIPE.bend)),
+      ),
+    )
+    // Let the landing wobble settle, then the foil screen takes over from this exact frame.
+    await new Promise((r) => setTimeout(r, 480))
+    onAccept?.()
+  }
+
+  const pageStart = (index: number) => revealed && seen >= index
+  const onLastPage = active === MISSIONS.length - 1
+
+  return (
+    <main className="relative h-full w-full overflow-hidden bg-black-tape select-none">
+      {/* 3D stage: table + booklet. The whole screen is the swipe area. */}
+      <motion.div
+        className="absolute inset-0"
+        style={{ touchAction: 'none' }}
+        onPan={onPan}
+        onPanEnd={onPanEnd}
+      >
+        <Stage opacity={sceneOpacity} camera={camera}>
+          {/* The booklet. Origin = the spine. */}
+          <motion.div
+            className="absolute"
+            style={{ left: 0, top: 0, x: groupX, z: groupZ, rotateZ: spin, rotateX: tip, transformStyle: 'preserve-3d' }}
+          >
+            <PageEdges thickness={(leafCount + 1) * LEAF_GAP} visibility={edgesVisibility} />
+
+            {/* The tactic page: the base of the right-hand stack, revealed when Accept mission
+                turns the last mission page. Its line stays redacted here; the foil screen takes
+                over from this exact frame. Hidden until the leaf
+                above it starts to lift, so it can't flicker through the stack. */}
+            <motion.div className="absolute" style={{ left: 0, top: -PAGE_H / 2, visibility: baseVisibility }}>
+              <Paper side="right">
+                <TacticHeading>
+                  {/* Under its marker bars here: it's revealed on the foil screen once the pack
+                      has landed. */}
+                  <Redact as="p" start={false} ignoreView>
+                    {TACTIC_INSTRUCTION}
+                  </Redact>
+                </TacticHeading>
+              </Paper>
+            </motion.div>
+
+            {/* Leaves, bottom of the stack first; the cover is on top. */}
+            {defs
+              .map((def, i) => ({ def, i }))
+              .reverse()
+              .map(({ def, i }) => (
+                <Leaf
+                  key={i}
+                  progress={leaves[i].progress}
+                  flop={leaves[i].flop}
+                  bend={def.kind === 'cover' ? 6 : def.kind === 'filler' ? 22 : SWIPE.bend}
+                  zRight={(leafCount - i) * LEAF_GAP}
+                  zLeft={(i + 1) * LEAF_GAP}
+                  above={leaves[i - 1]?.progress}
+                  below={leaves[i + 1]}
+                  front={
+                    def.kind === 'cover' ? (
+                      <CoverFront />
+                    ) : def.kind === 'filler' ? (
+                      <FillerPage seed={def.seed} side="right" />
+                    ) : (
+                      <Paper side="right">
+                        <MissionPage mission={MISSIONS[def.index]} start={pageStart(def.index)} />
+                      </Paper>
+                    )
+                  }
+                  back={
+                    def.kind === 'cover' ? (
+                      <CoverInside />
+                    ) : def.kind === 'filler' ? (
+                      <FillerPage seed={def.seed + 1} side="left" />
+                    ) : (
+                      <Paper side="left" />
+                    )
+                  }
+                />
+              ))}
+          </motion.div>
+        </Stage>
+      </motion.div>
+
+      {/* Menu (129:235) */}
+      <nav className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-end px-6 pt-[max(24px,env(safe-area-inset-top))]">
+        <motion.button
+          type="button"
+          aria-label="Open menu"
+          whileTap={{ scale: 0.9 }}
+          className="pointer-events-auto flex size-[52px] cursor-pointer items-center justify-center rounded-full text-commie-red"
+        >
+          <MenuIcon />
+        </motion.button>
+      </nav>
+
+      {/* Pagination (1135:9530) + CTA (1135:9623), positioned as in Figma. The CTA's space is
+          always reserved, so the dots never move when it appears. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-[37px] px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
+      <motion.div
+        className="flex justify-center"
+        initial={{ opacity: 0, y: 12 }}
+        animate={accepting ? { opacity: 0, y: 12 } : revealed ? { opacity: 1, y: 0 } : undefined}
+        transition={accepting ? { duration: 0.25 } : { duration: 0.5, ease, delay: 0.7 }}
+        role="tablist"
+        aria-label="Mission pages"
+      >
+        <div className="flex gap-[12px]">
+          {MISSIONS.map((_, i) => (
+            <motion.span
+              key={i}
+              role="tab"
+              aria-selected={i === active}
+              className="h-[8px] rounded-full bg-commie-red"
+              initial={false}
+              animate={{ width: i === active ? 30 : 8, opacity: i === active ? 1 : 0.85 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            />
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Accept mission. Rises in with the dots once page 1 is revealed. Always tappable:
+          on pages 1–2 it's de-emphasised (Black Tape, Commie Red text); on the last page it
+          fades up to the Figma CTA (1135:9623: Commie Red, Case File Beige text) once that
+          page's text has been revealed, and fades back down if you swipe back. */}
+      <motion.div
+        className={`h-[77px] w-full max-w-[354px] ${accepting ? 'pointer-events-none' : 'pointer-events-auto'}`}
+        initial={{ opacity: 0, y: 18 }}
+        animate={accepting ? { opacity: 0, y: 18 } : revealed ? { opacity: 1, y: 0 } : undefined}
+        transition={accepting ? { duration: 0.3 } : { duration: 0.5, ease, delay: 0.8 }}
+      >
+        <motion.button
+          type="button"
+          className="flex h-[77px] w-full cursor-pointer items-center justify-center gap-[8.77px] rounded-full border-3 font-display text-[20px] uppercase"
+          initial={false}
+          animate={onLastPage ? CTA.live : CTA.muted}
+          transition={onLastPage ? { duration: 0.6, ease: 'easeOut', delay: 0.55 } : { duration: 0.3, ease: 'easeOut' }}
+          whileTap={{ scale: 0.96 }}
+          onClick={accept}
+        >
+          <span className="cta-label trim-cap leading-none">Accept mission</span>
+          <FoxIcon />
+        </motion.button>
+      </motion.div>
+      </div>
+    </main>
+  )
+}
+
+/** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
+async function turnLeaf(leaf: LeafState, to: 0 | 1, duration: number, bend: number) {
+  await animate(leaf.progress, to, { duration, ease: [0.45, 0.05, 0.3, 1] })
+  // Lands and slaps flat: the outer edge overshoots, then settles.
+  // (it only ever lifts the edge: it never bends below flat, into the pages it landed on)
+  animate(leaf.flop, [0, -bend * 0.55, -bend * 0.06, -bend * 0.2, 0], { duration: 0.46, ease: 'easeOut' })
+}
+
+/** Mission page layout (1121:9172): emblem + copy, redacted until the page is first shown. */
+function MissionPage({ mission, start }: { mission: Mission; start: boolean }) {
+  // Lines un-redact top to bottom, one after another.
+  let order = 0
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-[42px] pb-[24px]">
+      <img
+        src={EMBLEMS[mission.emblem]}
+        alt=""
+        className="h-[107px] w-[100px] object-contain"
+        draggable={false}
+      />
+      <div className="flex w-[290px] flex-col items-center gap-[14px] text-center text-commie-red">
+        {mission.groups.map((group, g) => (
+          <div key={g} className="flex flex-col items-center">
+            {group.map((line, l) => (
+              <Redact
+                key={l}
+                as="p"
+                className={
+                  line.style === 'display'
+                    ? 'font-dreamboat text-[24px] leading-[1.3] tracking-[0.6px]'
+                    : 'max-w-[220px] font-serif text-[18px] leading-[1.3] font-semibold tracking-[0.6px]'
+                }
+                start={start}
+                delay={order++ * 0.12}
+                stagger={0.16}
+                ignoreView
+              >
+                {line.text}
+              </Redact>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Perspective stage + camera. Children are laid out on the table plane, origin at centre. */
+function Stage({
+  opacity,
+  camera,
+  children,
+}: {
+  opacity: MotionValue<number>
+  camera: MotionValue<string>
+  children: ReactNode
+}) {
+  return (
+    <motion.div className="absolute inset-0" style={{ opacity, perspective: SCENE.lens, perspectiveOrigin: '50% 50%' }}>
+      <motion.div
+        className="absolute top-1/2 left-1/2 will-change-transform"
+        style={{ transform: camera, transformStyle: 'preserve-3d' }}
+      >
+        {children}
+      </motion.div>
+    </motion.div>
+  )
+}
+
+/** Visible thickness of the page block along the outer and bottom edges. */
+// Kept clear of the cover's rounded corners (~38px at page size) so no edge pokes past the curve.
+const EDGE_INSET = 40
+function PageEdges({ thickness, visibility }: { thickness: number; visibility: MotionValue<string> }) {
+  const stripes = 'repeating-linear-gradient(90deg, #efe4da 0px, #efe4da 0.6px, #cdbfb3 0.8px)'
+  return (
+    <>
+      <motion.div
+        className="absolute"
+        style={{
+          visibility,
+          left: PAGE_W - 1,
+          top: -PAGE_H / 2 + EDGE_INSET,
+          width: thickness,
+          height: PAGE_H - EDGE_INSET * 2,
+          background: stripes,
+          transformOrigin: '0 50%',
+          transform: 'rotateY(-90deg)',
+        }}
+      />
+      <motion.div
+        className="absolute"
+        style={{
+          visibility,
+          left: 0,
+          top: PAGE_H / 2 - 1,
+          width: PAGE_W - EDGE_INSET,
+          height: thickness,
+          background: stripes.replace('90deg', '0deg'),
+          transformOrigin: '50% 0',
+          transform: 'rotateX(90deg)',
+        }}
+      />
+    </>
+  )
+}
+
+function useLeafStates(count: number): LeafState[] {
+  // Motion values are created once per mount (count never changes during a run).
+  return useMemo(
+    () => Array.from({ length: count }, () => ({ progress: motionValue(0), flop: motionValue(0) })),
+    [count],
+  )
+}
+
+function decode(src: string) {
+  const img = new Image()
+  img.src = src
+  return img.decode().catch(() => undefined)
+}

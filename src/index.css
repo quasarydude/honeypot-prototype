@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/* Fonts used in the Figma file (installed locally from the designer's machine). */
+@font-face {
+  font-family: 'TAY Wingman';
+  src: url('./assets/fonts/TAYWingman.otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TAY Lennon';
+  src: url('./assets/fonts/TAYLennon.otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Prelom';
+  src: url('./assets/fonts/Prelom-Medium.otf') format('opentype');
+  font-weight: 500;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Prelom';
+  src: url('./assets/fonts/Prelom-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: 'TAY Dreamboat';
+  src: url('./assets/fonts/TAYDreamboat.otf') format('opentype');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Prelom';
+  src: url('./assets/fonts/Prelom-SemiBold.otf') format('opentype');
+  font-weight: 600;
+  font-display: block;
+}
+
+/* Design tokens — Figma variables from "Honeypot Design Direction". */
+@theme {
+  --color-commie-red: #d70c3e;   /* Commie Red */
+  --color-black-tape: #1b1b1b;   /* Black Tape */
+  --color-case-file-beige: #f0e1d4; /* Case File Beige */
+
+  --font-display: 'TAY Wingman', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Prelom', ui-serif, Georgia, serif;
+  --font-dreamboat: 'TAY Dreamboat', ui-sans-serif, system-ui, sans-serif;
+  --font-lennon: 'TAY Lennon', ui-sans-serif, system-ui, sans-serif;
+
+  --ease-spy: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-black-tape);
+    color: var(--color-commie-red);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+}
+
+/* Figma text uses leading-trim ("cap height → baseline"). Supported in Safari 18.2+ / Chrome 133+. */
+@utility trim-cap {
+  text-box: trim-both cap alphabetic;
+}
+
+/* CTA labels: centred on their capitals via trim-cap. Browsers without text-box support
+   (before Safari/iOS 18.2, Chrome 133) centre the line box instead, which leaves TAY Wingman
+   capitals 0.135em high — nudge them down by that much. */
+@utility cta-label {
+  @supports not (text-box: trim-both cap alphabetic) {
+    transform: translateY(0.135em);
+  }
+}
