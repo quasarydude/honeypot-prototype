@@ -4,6 +4,8 @@ import { Photographic } from './screens/Photographic.tsx'
 import { Booklet } from './screens/Booklet.tsx'
 import { Foil } from './screens/Foil.tsx'
 import { Splash } from './screens/Splash.tsx'
+import { Assess } from './screens/Assess.tsx'
+import { Menu, MenuProvider } from './components/menu/Menu.tsx'
 
 // Screens are addressed by the URL hash (#booklet), so any screen can be linked directly.
 const readScreen = () => location.hash.replace('#', '') || 'intro'
@@ -18,15 +20,19 @@ export default function App() {
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+  const [menu, setMenu] = useState(false)
 
   return (
     <DeviceFrame>
+      <MenuProvider open={() => setMenu(true)}>
       {screen === 'booklet' ? (
         // Accept mission turns the booklet to the tactic page, then hands over to the foil
         // screen, which starts from that exact frame.
         <Booklet onAccept={() => (location.hash = 'foil')} />
       ) : screen === 'foil' ? (
         <Foil />
+      ) : screen === 'assess' ? (
+        <Assess />
       ) : (
         <>
           {intro !== 'splash' && (
@@ -37,6 +43,9 @@ export default function App() {
           {intro !== 'done' && <Splash onReveal={() => setIntro('reveal')} onDone={() => setIntro('done')} />}
         </>
       )}
+      {/* Over every screen: opened by any screen's menu button. */}
+      <Menu isOpen={menu} onClose={() => setMenu(false)} />
+      </MenuProvider>
     </DeviceFrame>
   )
 }

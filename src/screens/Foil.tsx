@@ -11,6 +11,7 @@ import { Leaf } from "../components/booklet/Leaf.tsx";
 import { PAGE_H, PAGE_W } from "../components/booklet/settings.ts";
 import { FoilPack } from "../components/foil/FoilPack.tsx";
 import { MenuIcon } from "../components/Icons.tsx";
+import { useMenu } from "../components/menu/Menu.tsx";
 import { Redact } from "../components/Redact.tsx";
 import {
   TACTIC_INSTRUCTION,
@@ -24,7 +25,7 @@ import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
  *
  * The handbook stays open in the same framing the booklet screen ends on (so moving here from
  * Accept mission reads as one continuous scene). The page shows "Your tactic:" with the
- * instruction ("Swipe down delicately…"), and the foil pack drops onto it. Once the pack is torn
+ * instruction ("Delicately swipe down…"), and the foil pack drops onto it. Once the pack is torn
  * open and the wrapper has slid away, the card settles at its resting size and the page turns
  * underneath it (the same card-stock page turn as the booklet) to the "Flip the card…" page.
  * Then the "I'm ready" button rises in.
@@ -59,6 +60,7 @@ const CLOSE = {
 };
 
 export function Foil() {
+  const { open: openMenu } = useMenu();
   const [turned, setTurned] = useState(false); // page turned to "Flip the card…"; card interactive
   const [packLanded, setPackLanded] = useState(false); // foil pack has dropped and settled
   // Card showing its back: it's lifted to the centre and the page behind blurs out of focus.
@@ -72,6 +74,7 @@ export function Foil() {
   // 'round': the red "Your turn / Round one" screen between the book leaving and the question.
   const [stage, setStage] = useState<"tactic" | "closing" | "round" | "ask">("tactic");
   const [landed, setLanded] = useState(false); // Ask card has landed → round counter
+  const [leaving, setLeaving] = useState(false); // "Tap when complete": off to Assess
   // Tucked tactic card tapped: it slides back up over the Ask card (Figma 159:598) with its
   // intro text above and a close button below; the round counter and menu step aside.
   const [raised, setRaised] = useState(false);
@@ -242,7 +245,12 @@ export function Foil() {
       {/* The foil pack (it sets up its own 3D perspective, centred on itself). */}
       {/* Above the Ask card once that has landed, so the raised tactic card slides over it.
           Only the pack's own hit areas take taps, so the Ask card underneath stays tappable. */}
-      <div className={`pointer-events-none absolute inset-0 ${landed ? "z-10" : ""}`}>
+      <motion.div
+        className={`pointer-events-none absolute inset-0 ${landed ? "z-10" : ""}`}
+        // The stowed tactic card slips away as the question card is swept off.
+        animate={{ opacity: leaving ? 0 : 1 }}
+        transition={{ duration: 0.3 }}
+      >
         <FoilPack
           onLanded={() => setPackLanded(true)}
           onTorn={turnPage}
@@ -256,7 +264,7 @@ export function Foil() {
             setRaised(true);
           }}
         />
-      </div>
+      </motion.div>
 
       {/* Ask screen: the question card drops in, then the round counter. */}
       <AskCard
@@ -264,10 +272,13 @@ export function Foil() {
         // Falls as the last of the red round-start scribble un-draws.
         delay={ROUND_START.exit - 0.1}
         onLanded={() => setLanded(true)}
+        // Then on to the other player's assessment (Assess), from the same dark table.
+        onComplete={() => (location.hash = "assess")}
+        onSweep={() => setLeaving(true)}
       />
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
-      <RoundCounter show={landed} away={raised} round={1} />
+      <RoundCounter show={landed} away={raised || leaving} round={1} />
 
       {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred,
           300px wide), plain text (user, 2026-11-25); fades away when the card goes back down. */}
@@ -345,6 +356,7 @@ export function Foil() {
         <motion.button
           type="button"
           aria-label="Open menu"
+          onClick={openMenu}
           whileTap={{ scale: 0.9 }}
           className="pointer-events-auto flex size-[52px] cursor-pointer items-center justify-center rounded-full"
           // Black Tape while it sits on the red round-start screen (as in 1302:2559).

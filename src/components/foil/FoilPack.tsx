@@ -134,7 +134,7 @@ export function FoilPack({
   stowed = false,
   raised = false,
   onRaise,
-  dropDelay = 0.3,
+  dropDelay = 0, // falls as soon as the screen appears (a pause here read as dead time)
 }: {
   onTorn?: () => void
   /** The user has started tearing the wrapper open. */
@@ -235,7 +235,7 @@ export function FoilPack({
   // It comes in from above the top of the screen, already solid. (Fading in from right in front
   // of the camera, it was a huge, faint ghost of the pack washing over the whole page for a few
   // frames: a flicker.) The pack art is decoded before the drop, so the first frames don't stall.
-  const ENTRY = 900 // px above its landing spot (before perspective) when the drop starts
+  const ENTRY = 560 // px above its landing spot (before perspective) when the drop starts: just off the top of the screen, so it comes into view quickly
   const z = useMotionValue(700)
   const dropY = useMotionValue(-ENTRY)
   const spin = useMotionValue(-9)

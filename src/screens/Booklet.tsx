@@ -14,11 +14,13 @@ import hand from '../assets/booklet/hand.webp'
 import scales from '../assets/booklet/scales.webp'
 import cover from '../assets/booklet/cover.webp'
 import paper from '../assets/booklet/paper.jpg'
-import { Leaf } from '../components/booklet/Leaf.tsx'
+import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { CoverFront, CoverInside, FillerPage, Paper } from '../components/booklet/Pages.tsx'
 import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
+import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { FoxIcon, MenuIcon } from '../components/Icons.tsx'
+import { useMenu } from '../components/menu/Menu.tsx'
 import { TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
 import { requestMotionAccess } from '../components/foil/motionAccess.ts'
 
@@ -43,6 +45,14 @@ const LEAF_GAP = 0.8 // px between stacked leaves
 // Camera framings (scale is relative to the page's zoomed-in size).
 const CLOSED = { s: 275 / PAGE_W, y: 0 } // "Booklet 1": cover 275 × 444, centred, upright
 const PAGE = { s: 1.02, y: -48, turn: 3 } // "Player 1 Accept (One)": open page, turned 3°
+
+/** The first page's corner curl (px folded along each edge, at page size). */
+const CURL = {
+  after: 0.6, // s after swiping is enabled before it first appears
+  rest: 26, // the small dog-ear it settles at
+  peek: 48, // how far it peels up each time it beckons
+  every: 2.6, // s between beckons
+}
 
 const FALL = 0.67 // seconds for the drop, bounce and settle
 const COVER_BEAT = 1.2 // seconds to read the cover before it opens
@@ -88,8 +98,6 @@ const MISSIONS: Mission[] = [
   },
 ]
 
-type LeafState = { progress: MotionValue<number>; flop: MotionValue<number> }
-
 // CTA colour states (Figma variables).
 const CTA = {
   muted: {
@@ -115,6 +123,7 @@ export function Booklet({ onAccept }: { onAccept?: () => void }) {
 }
 
 function BookletScene({ onAccept }: { onAccept?: () => void }) {
+  const { open: openMenu } = useMenu()
   // Camera
   const camS = useMotionValue(CLOSED.s)
   const camY = useMotionValue(CLOSED.y)
@@ -131,6 +140,45 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const [interactive, setInteractive] = useState(false) // swiping allowed
   const [active, setActive] = useState(0) // mission page currently showing
   const [seen, setSeen] = useState(0) // furthest mission page shown (its text stays revealed)
+
+  // A dog-eared corner on the first mission page that lifts now and then, enticing a swipe.
+  // It appears once swiping is enabled and tucks away for good as soon as the user swipes.
+  const [swiped, setSwiped] = useState(false)
+  const curl = useMotionValue(0)
+  const showCurl = interactive && active === 0 && !swiped
+  useEffect(() => {
+    if (!showCurl) {
+      const out = animate(curl, 0, { duration: 0.2, ease: 'easeIn' })
+      return () => out.stop()
+    }
+    let stopped = false
+    let current: ReturnType<typeof animate> | undefined
+    const play = async (run: ReturnType<typeof animate>) => {
+      current = run
+      await run
+    }
+    ;(async () => {
+      await new Promise((r) => setTimeout(r, CURL.after * 1000))
+      if (stopped) return
+      await play(animate(curl, CURL.rest, { type: 'spring', stiffness: 220, damping: 16 }))
+      while (!stopped) {
+        await new Promise((r) => setTimeout(r, CURL.every * 1000))
+        if (stopped) return
+        // Peel up a little further, hold for a breath, settle back down.
+        await play(
+          animate(curl, [CURL.rest, CURL.peek, CURL.peek, CURL.rest], {
+            duration: 1.1,
+            times: [0, 0.32, 0.45, 1],
+            ease: ['easeOut', 'linear', 'easeInOut'],
+          }),
+        )
+      }
+    })()
+    return () => {
+      stopped = true
+      current?.stop()
+    }
+  }, [showCurl]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaves from the top of the stack down: cover, fillers, then every mission page but the
   // last. The last mission page is the base of the right-hand stack and never turns.
@@ -222,7 +270,10 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     if (!drag.current) {
       if (Math.abs(dx) < 6) return
       // Drag left → turn the current page forward. Drag right → bring the previous one back.
-      if (dx < 0 && active < MISSIONS.length - 1) drag.current = { leaf: missionLeaf(active), dir: 1 }
+      if (dx < 0 && active < MISSIONS.length - 1) {
+        drag.current = { leaf: missionLeaf(active), dir: 1 }
+        setSwiped(true) // the corner curl has done its job
+      }
       else if (dx > 0 && active > 0) drag.current = { leaf: missionLeaf(active - 1), dir: -1 }
       else return
     }
@@ -277,8 +328,10 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
         new Promise((r) => setTimeout(r, n * 120)).then(() => turnLeaf(missionLeaf(page), 1, 0.8, SWIPE.bend)),
       ),
     )
-    // Let the landing wobble settle, then the foil screen takes over from this exact frame.
-    await new Promise((r) => setTimeout(r, 480))
+    // Let the landing wobble (almost) settle, then the foil screen takes over from this exact
+    // frame. 0.36s: the wobble's last fraction of a degree isn't visible, and waiting it out
+    // made the pause before the foil pack fell feel too long.
+    await new Promise((r) => setTimeout(r, 360))
     onAccept?.()
   }
 
@@ -339,7 +392,11 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                       <FillerPage seed={def.seed} side="right" />
                     ) : (
                       <Paper side="right">
-                        <MissionPage mission={MISSIONS[def.index]} start={pageStart(def.index)} />
+                        <MissionPage
+                          mission={MISSIONS[def.index]}
+                          start={pageStart(def.index)}
+                          curl={def.index === 0 ? curl : undefined}
+                        />
                       </Paper>
                     )
                   }
@@ -363,6 +420,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
         <motion.button
           type="button"
           aria-label="Open menu"
+          onClick={openMenu}
           whileTap={{ scale: 0.9 }}
           className="pointer-events-auto flex size-[52px] cursor-pointer items-center justify-center rounded-full text-commie-red"
         >
@@ -425,15 +483,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 }
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
-async function turnLeaf(leaf: LeafState, to: 0 | 1, duration: number, bend: number) {
-  await animate(leaf.progress, to, { duration, ease: [0.45, 0.05, 0.3, 1] })
-  // Lands and slaps flat: the outer edge overshoots, then settles.
-  // (it only ever lifts the edge: it never bends below flat, into the pages it landed on)
-  animate(leaf.flop, [0, -bend * 0.55, -bend * 0.06, -bend * 0.2, 0], { duration: 0.46, ease: 'easeOut' })
-}
-
 /** Mission page layout (1121:9172): emblem + copy, redacted until the page is first shown. */
-function MissionPage({ mission, start }: { mission: Mission; start: boolean }) {
+function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
   let order = 0
   return (
@@ -467,6 +518,7 @@ function MissionPage({ mission, start }: { mission: Mission; start: boolean }) {
           </div>
         ))}
       </div>
+      {curl && <PageCurl size={curl} />}
     </div>
   )
 }

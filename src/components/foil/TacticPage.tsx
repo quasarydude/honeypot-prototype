@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** The instruction shown under "Your tactic:" until the wrapper is opened. */
-export const TACTIC_INSTRUCTION = 'Swipe down delicately to reveal your tactic.'
+export const TACTIC_INSTRUCTION = 'Delicately swipe down to unwrap your tactic for this mission.'
 
 /**
  * "Your tactic:" page layout (Figma 1135:10037): red label, then the line beneath it.

@@ -85,6 +85,7 @@ export function Redact({
   const inView = useInView(ref, { once: true, amount: 0.3 })
   const reduceMotion = useReducedMotion()
   const [lines, setLines] = useState<string[] | null>(null)
+  const [fontsIn, setFontsIn] = useState(false) // bumps a re-measure once late fonts arrive
   const [done, setDone] = useState(false)
   // After the reveal the text keeps its exact line layout (see below) until the width changes.
   const [resized, setResized] = useState(false)
@@ -127,11 +128,20 @@ export function Redact({
     // mount at once, e.g. the turning page's slices on arrival at the foil screen: a flicker.)
     // If fonts are still loading, measure again once they're in, in case the line breaks move.
     measure()
-    if (document.fonts.status !== 'loaded') document.fonts.ready.then(measure)
+    // Measured in a fallback font, the breaks can be wrong (a narrower fallback fits two lines on
+    // one, which then overflows its box once the real font is in). So when the fonts arrive, lay
+    // the words out again and re-measure.
+    if (!fontsIn && document.fonts.status !== 'loaded') {
+      document.fonts.ready.then(() => {
+        if (cancelled) return
+        setLines(null)
+        setFontsIn(true)
+      })
+    }
     return () => {
       cancelled = true
     }
-  }, [text, reduceMotion, done])
+  }, [text, reduceMotion, done, fontsIn])
 
   const content = (() => {
     // Covering it back up: bars are drawn back on over the measured lines.

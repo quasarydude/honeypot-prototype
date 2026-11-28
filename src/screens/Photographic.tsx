@@ -4,6 +4,7 @@ import { Wordmark } from '../components/Wordmark.tsx'
 import { Redact } from '../components/Redact.tsx'
 import { PillButton } from '../components/PillButton.tsx'
 import { GlobeIcon, MenuIcon } from '../components/Icons.tsx'
+import { useMenu } from '../components/menu/Menu.tsx'
 
 /**
  * Figma: Honeypot Design Direction → "Photographic" (node 1205:2387), 402 × 892.
@@ -36,6 +37,7 @@ const fadeUp: Variants = {
  * everything holds on its opening frame; the timeline above counts from when it turns true.
  */
 export function Photographic({ onStart, play = true }: { onStart?: () => void; play?: boolean }) {
+  const { open: openMenu } = useMenu()
   return (
     <main className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden bg-black-tape pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       {/* Background (1205:2388). Blur and grain are baked into the image. Shown from the first
@@ -63,6 +65,7 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
         <motion.button
           type="button"
           aria-label="Open menu"
+          onClick={openMenu}
           whileTap={{ scale: 0.9 }}
           className="flex size-[52px] cursor-pointer items-center justify-center rounded-full text-commie-red focus-visible:outline-2 focus-visible:outline-commie-red"
         >

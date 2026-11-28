@@ -1,13 +1,15 @@
 import { motion, type HTMLMotionProps } from 'motion/react'
 import type { ReactNode } from 'react'
 
-type Variant = 'outline' | 'solid'
+type Variant = 'outline' | 'solid' | 'beige'
 
 const styles: Record<Variant, string> = {
   // Host a Game (1205:2406): 3px Commie Red outline. (Mobile only: no hover states.)
   outline: 'border-3 border-commie-red text-commie-red bg-transparent',
   // Join a Game (1205:2409): solid Commie Red, Black Tape text.
   solid: 'bg-commie-red text-black-tape',
+  // As Host a Game, in Case File Beige: for the dark table (e.g. Continue under a result card).
+  beige: 'border-3 border-case-file-beige text-case-file-beige bg-transparent',
 }
 
 type Props = Omit<HTMLMotionProps<'button'>, 'children'> & {

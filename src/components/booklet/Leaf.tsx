@@ -1,4 +1,4 @@
-import { motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue } from 'motion/react'
+import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import type { ReactNode } from 'react'
 import { PAGE_H, PAGE_W } from './settings.ts'
 
@@ -27,6 +27,16 @@ const CURVE = 1 / 22
 const SHADE = 0.22
 /** Darkest the shadow a turning page casts on the page beneath (0–1). */
 const CAST = 0.8
+
+/** A leaf's motion: how far it has turned (0 right → 1 left) and its landing wobble. */
+export type LeafState = { progress: MotionValue<number>; flop: MotionValue<number> }
+
+/** Turn a leaf over (or back), then let it land and slap flat: the outer edge overshoots, then settles. */
+export async function turnLeaf(leaf: LeafState, to: 0 | 1, duration: number, bend: number) {
+  await animate(leaf.progress, to, { duration, ease: [0.45, 0.05, 0.3, 1] })
+  // It only ever lifts the edge: it never bends below flat, into the pages it landed on.
+  animate(leaf.flop, [0, -bend * 0.55, -bend * 0.06, -bend * 0.2, 0], { duration: 0.46, ease: 'easeOut' })
+}
 
 type Props = {
   front: ReactNode

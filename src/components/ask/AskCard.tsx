@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import askPaper from '../../assets/foil/ask-card.webp'
 import lips from '../../assets/foil/lips.svg'
 
@@ -8,29 +8,42 @@ import lips from '../../assets/foil/lips.svg'
  * 354 × 480 box, centred on the screen; the paper art (corners baked in) sits inside it at its
  * own aspect, as in Figma. The card's text is printed on it, so it's never redacted.
  *
- * It drops onto the table with the same fall as the handbook and the foil pack: from 700px
- * above, slightly askew and tipped so one edge lands first, a small bounce, then still.
+ * It's dealt onto the table, like a card skimmed across from the dealer's side: it comes in from
+ * off screen (top right), spinning, already low over the table. It touches down early and
+ * slides the rest of the way on friction, slowing to a stop; the spin unwinds in the same
+ * motion, square just as it stops.
  */
 
 const W = 354
 const H = 480
-const FALL = 0.67
+const DEAL = 0.9 // s: from off screen to rest
+const FROM = { x: 560, y: -300, spin: 32 } // off screen, top right (screen is 402 wide)
+const FRICTION = [0.12, 0.8, 0.22, 1] as const // fast off the hand, a long glide to a stop
 const SHADOW = 'drop-shadow(0 22px 18px rgba(0, 0, 0, 0.5))'
+
+const CLEAR = 0.5 // s: "Tap when complete" — the card is swept off to the left
 
 export function AskCard({
   drop,
   delay = 0,
   onLanded,
+  onComplete,
+  onSweep,
 }: {
   drop: boolean
   /** Seconds after `drop` turns true before it starts to fall. */
   delay?: number
   onLanded?: () => void
+  /** "Tap when complete": called once the card has been swept off the table. */
+  onComplete?: () => void
+  /** "Tap when complete": called as the sweep starts. */
+  onSweep?: () => void
 }) {
-  const z = useMotionValue(700)
-  const spin = useMotionValue(-9)
-  const tip = useMotionValue(12)
-  const opacity = useMotionValue(0)
+  const x = useMotionValue(FROM.x)
+  const y = useMotionValue(FROM.y)
+  const z = useMotionValue(40)
+  const spin = useMotionValue(FROM.spin)
+  const tip = useMotionValue(6)
   const rotate = useTransform(spin, (s) => s)
 
   useEffect(() => {
@@ -39,20 +52,33 @@ export function AskCard({
     ;(async () => {
       await new Promise((r) => setTimeout(r, delay * 1000))
       if (cancelled) return
-      animate(opacity, 1, { duration: 0.12 })
-      animate(spin, [-9, -2, 0], { duration: FALL * 0.9, times: [0, 0.55, 1], ease: 'easeOut' })
-      animate(tip, [12, 0, -3, 0], { duration: FALL * 0.95, times: [0, 0.5, 0.7, 1], ease: 'easeOut' })
-      await animate(z, [700, 0, 26, 0, 6, 0], {
-        duration: FALL,
-        times: [0, 0.46, 0.62, 0.77, 0.89, 1],
-        ease: ['easeIn', 'easeOut', 'easeIn', 'easeOut', 'easeIn'],
-      })
+      // Skimming in low, it touches down early (a tiny skip), then glides flat.
+      animate(z, [40, 0, 5, 0], { duration: DEAL * 0.4, times: [0, 0.55, 0.75, 1], ease: ['easeIn', 'easeOut', 'easeIn'] })
+      animate(tip, [6, 0, -1.5, 0], { duration: DEAL * 0.5, times: [0, 0.45, 0.7, 1], ease: 'easeOut' })
+      // The spin rides the same glide, so it squares up exactly as it comes to rest.
+      animate(spin, 0, { duration: DEAL, ease: FRICTION })
+      animate(y, 0, { duration: DEAL, ease: FRICTION })
+      await animate(x, 0, { duration: DEAL, ease: FRICTION })
       if (!cancelled) onLanded?.()
     })()
     return () => {
       cancelled = true
     }
   }, [drop]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Done with: swept off the table to the left, picking up speed and a turn as it goes (the
+  // deal in reverse, out the other side).
+  const [cleared, setCleared] = useState(false)
+  const complete = async () => {
+    if (cleared) return
+    setCleared(true)
+    onSweep?.()
+    const sweep = { duration: CLEAR, ease: [0.55, 0, 0.85, 0.4] as const }
+    animate(spin, -24, sweep)
+    animate(y, 60, sweep)
+    await animate(x, -560, sweep)
+    onComplete?.()
+  }
 
   return (
     // Anchor at the screen centre; perspective on the anchor itself so the fall reads in 3D.
@@ -67,10 +93,11 @@ export function AskCard({
           top: -H / 2,
           width: W,
           height: H,
+          x,
+          y,
           z,
           rotate,
           rotateX: tip,
-          opacity,
           visibility: drop ? 'visible' : 'hidden',
         }}
       >
@@ -98,6 +125,7 @@ export function AskCard({
         </div>
         <motion.button
           type="button"
+          onClick={complete}
           whileTap={{ scale: 0.96 }}
           className="relative flex w-full cursor-pointer items-center justify-center rounded-full border-3 border-commie-red p-[20px] font-display text-[16px] uppercase"
         >
