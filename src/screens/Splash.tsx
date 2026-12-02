@@ -31,6 +31,36 @@ const TEXT = { w: 97 * 0.75, h: 92.4 * 0.75, margin: 32 } // the text animation,
 const TEXT_DELAY = 0.5 // s after the flag starts before the text animation starts
 const MOUNT_AHEAD = 0.6 // s before the scribble that the first screen mounts underneath
 const SHOW = 3 // s: how long the splash shows before the scribble starts
+// ® after THINGS (the text's last line), in Commie Red, shown once the text animation has
+// finished. THINGS' baseline sits 69px down the text's box and its S ends at the box's right
+// edge, so the mark sits on that baseline, just right of the S (in the corner's margin). It
+// slides up into place from behind a rectangle mask whose bottom is the baseline, as the
+// letters do (their slide: one mark-height, 0.5s, cubic-bezier(0, 0, 0, 1)).
+const REG = { size: 6.5, baseline: 69, gap: 1.5, slide: 0.5, ease: 'cubic-bezier(0, 0, 0, 1)' }
+const COMMIE_RED = '#d70c3e'
+
+/** Draw ® into a small canvas: a thin ring with a bold R, filling the canvas (`size` px square). */
+function drawRegistered(canvas: HTMLCanvasElement, size: number, scale: number) {
+  const px = Math.round(size * scale)
+  canvas.width = px
+  canvas.height = px
+  const ctx = canvas.getContext('2d')!
+  const line = px * 0.09
+  ctx.strokeStyle = COMMIE_RED
+  ctx.fillStyle = COMMIE_RED
+  ctx.lineWidth = line
+  ctx.beginPath()
+  ctx.arc(px / 2, px / 2, px / 2 - line / 2, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.font = `700 ${px * 0.62}px "Helvetica Neue", Helvetica, Arial, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const m = ctx.measureText('R')
+  // Centre the R's ink (not its em box) in the ring.
+  const y = px / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText('R', px / 2 + px * 0.02, y)
+}
 
 /** The text animation's current frame as an image (its SVG, serialised), with where it sits. */
 async function snapshot(el: HTMLElement, scale: number) {
@@ -60,6 +90,8 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
   const textRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const flagRef = useRef<HTMLCanvasElement>(null)
+  const regRef = useRef<HTMLCanvasElement>(null)
+  const [registered, setRegistered] = useState(false) // ® shown (the text animation has finished)
   const [revealing, setRevealing] = useState(false)
 
   useEffect(() => {
@@ -80,6 +112,8 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
     })
     const scale = Math.min(window.devicePixelRatio || 1, 2)
+    drawRegistered(regRef.current!, REG.size, scale)
+    anim.addEventListener('complete', () => setRegistered(true))
     let stopped = false
     let finished = false
     let run: ReturnType<typeof animate> | undefined
@@ -144,6 +178,10 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       if (text) {
         const r = text.rect
         ctx.drawImage(text.img, (r.left - origin.left) * scale, (r.top - origin.top) * scale, r.width * scale, r.height * scale)
+        // The ® (the text has finished by now, so it's showing).
+        const reg = regRef.current!
+        const g = reg.getBoundingClientRect()
+        ctx.drawImage(reg, (g.left - origin.left) * scale, (g.top - origin.top) * scale, g.width * scale, g.height * scale)
       }
       ctx.globalCompositeOperation = 'destination-out'
 
@@ -191,6 +229,12 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       onReveal() // (already mounted if the flag played; App ignores a repeat)
       ;(async () => {
         if (anim.currentFrame < anim.totalFrames - 1) anim.goToAndStop(anim.totalFrames - 1, true)
+        setRegistered(true)
+        if (regRef.current) {
+          // Into place at once: it's drawn into the still canvas from where it is now.
+          regRef.current.style.transition = 'none'
+          regRef.current.style.transform = 'translateY(0)'
+        }
         const [tip, text] = await Promise.all([tipReady, snapshot(textRef.current!, scale)])
         reveal(tip, text)
       })()
@@ -262,6 +306,28 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
           visibility: revealing ? 'hidden' : 'visible',
         }}
       />
+      {/* ®, on THINGS' baseline just right of it: slides up into place (masked by its own box)
+          once the text has finished. */}
+      <div
+        aria-hidden
+        className="absolute overflow-hidden"
+        style={{
+          right: TEXT.margin - REG.gap - REG.size,
+          bottom: TEXT.margin + TEXT.h - REG.baseline,
+          width: REG.size,
+          height: REG.size,
+          visibility: revealing ? 'hidden' : 'visible',
+        }}
+      >
+        <canvas
+          ref={regRef}
+          className="block size-full"
+          style={{
+            transform: registered ? 'translateY(0)' : 'translateY(100%)',
+            transition: `transform ${REG.slide}s ${REG.ease}`,
+          }}
+        />
+      </div>
       {/* The splash, lifted away by the scribble: the still parts, and the live flag over them. */}
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
       <canvas ref={flagRef} aria-hidden className="absolute" />
