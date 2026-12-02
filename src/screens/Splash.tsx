@@ -52,14 +52,17 @@ function drawRegistered(canvas: HTMLCanvasElement, size: number, scale: number) 
   ctx.beginPath()
   ctx.arc(px / 2, px / 2, px / 2 - line / 2, 0, Math.PI * 2)
   ctx.stroke()
-  ctx.font = `700 ${px * 0.62}px "Helvetica Neue", Helvetica, Arial, sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const m = ctx.measureText('R')
-  // Centre the R's ink (not its em box) in the ring.
-  const y = px / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+  ctx.font = `700 ${px * 0.62}px Arial, sans-serif`
+  ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText('R', px / 2 + px * 0.02, y)
+  // Centre the R's ink (not its advance width or em box) in the ring: its leg and side
+  // bearings would otherwise push it off to one side.
+  const m = ctx.measureText('R')
+  const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight
+  const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent
+  const x = (px - inkW) / 2 + m.actualBoundingBoxLeft
+  const y = (px - inkH) / 2 + m.actualBoundingBoxAscent
+  ctx.fillText('R', x, y)
 }
 
 /** The text animation's current frame as an image (its SVG, serialised), with where it sits. */
