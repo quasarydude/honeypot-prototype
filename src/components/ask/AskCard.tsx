@@ -9,20 +9,18 @@ import lips from '../../assets/foil/lips.svg'
  * 354 × 480 box, centred on the screen; the paper art (corners baked in) sits inside it at its
  * own aspect, as in Figma. The card's text is printed on it, so it's never redacted.
  *
- * It's slid across the table under someone's finger (the finger isn't shown), pushed in front of
- * the player to get their attention, theatrically: flat on the table the whole way, it's pushed
- * in from the far side (top), pivoting a little because the finger is off-centre; the finger
- * pauses on it for a beat, then gives it one last exaggerated shove into place, where it stops
- * dead under the pressure (a tiny squash and skid), square.
+ * It's dealt onto the table, like a card skimmed across from the dealer's side: it comes in from
+ * off screen (top right), spinning, already low over the table. It touches down early and
+ * slides the rest of the way on friction, slowing to a stop; the spin unwinds in the same
+ * motion, square just as it stops.
  */
 
 const W = 354
 const H = 480
-const FROM = { x: 70, y: -760, spin: 14 } // off screen, across the table (top), a little right
-const PUSH = { to: { x: 6, y: -46, spin: 4 }, duration: 0.62, ease: [0.45, 0, 0.2, 1] as const } // the steady push in
-const BEAT = 0.16 // s: the finger rests on it, a breath before the flourish
-const SHOVE = { duration: 0.3, ease: [0.25, 0, 0, 1] as const } // the last dramatic push: snaps in, stops dead
-const SHADOW = 'drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45))' // flat on the table
+const DEAL = 0.9 // s: from off screen to rest
+const FROM = { x: 560, y: -300, spin: 32 } // off screen, top right (screen is 402 wide)
+const FRICTION = [0.12, 0.8, 0.22, 1] as const // fast off the hand, a long glide to a stop
+const SHADOW = 'drop-shadow(0 22px 18px rgba(0, 0, 0, 0.5))'
 
 const CLEAR = 0.5 // s: "Tap when complete" — the card is swept off to the left
 const FILL_HOLD = 0.22 // s: the tapped button shows filled red before the card is swept away
@@ -45,10 +43,9 @@ export function AskCard({
 }) {
   const x = useMotionValue(FROM.x)
   const y = useMotionValue(FROM.y)
-  const z = useMotionValue(0) // flat on the table throughout
+  const z = useMotionValue(40)
   const spin = useMotionValue(FROM.spin)
-  const tip = useMotionValue(0)
-  const scale = useMotionValue(1)
+  const tip = useMotionValue(6)
   const rotate = useTransform(spin, (s) => s)
 
   useEffect(() => {
@@ -57,22 +54,13 @@ export function AskCard({
     ;(async () => {
       await new Promise((r) => setTimeout(r, delay * 1000))
       if (cancelled) return
-      // 1. Pushed in from across the table, the finger steady (eases in and settles).
-      animate(spin, PUSH.to.spin, { duration: PUSH.duration, ease: PUSH.ease })
-      animate(x, PUSH.to.x, { duration: PUSH.duration, ease: PUSH.ease })
-      await animate(y, PUSH.to.y, { duration: PUSH.duration, ease: PUSH.ease })
-      if (cancelled) return
-      // 2. The finger holds it there for a beat…
-      await new Promise((r) => setTimeout(r, BEAT * 1000))
-      if (cancelled) return
-      // 3. …then the flourish: one last firm shove right in front of the player. It stops dead
-      //    under the finger's pressure (a hair of squash, the far edge pressed down), and the
-      //    off-centre push swings it a touch past square before it settles.
-      animate(scale, [1, 0.985, 1], { duration: SHOVE.duration + 0.2, times: [0, 0.5, 1], ease: 'easeOut' })
-      animate(tip, [0, -2.5, 0], { duration: SHOVE.duration + 0.2, times: [0, 0.45, 1], ease: 'easeOut' })
-      animate(spin, [PUSH.to.spin, -1.4, 0], { duration: SHOVE.duration + 0.22, times: [0, 0.6, 1], ease: ['easeOut', 'easeInOut'] })
-      animate(x, 0, SHOVE)
-      await animate(y, 0, SHOVE)
+      // Skimming in low, it touches down early (a tiny skip), then glides flat.
+      animate(z, [40, 0, 5, 0], { duration: DEAL * 0.4, times: [0, 0.55, 0.75, 1], ease: ['easeIn', 'easeOut', 'easeIn'] })
+      animate(tip, [6, 0, -1.5, 0], { duration: DEAL * 0.5, times: [0, 0.45, 0.7, 1], ease: 'easeOut' })
+      // The spin rides the same glide, so it squares up exactly as it comes to rest.
+      animate(spin, 0, { duration: DEAL, ease: FRICTION })
+      animate(y, 0, { duration: DEAL, ease: FRICTION })
+      await animate(x, 0, { duration: DEAL, ease: FRICTION })
       if (!cancelled) onLanded?.()
     })()
     return () => {
@@ -114,7 +102,6 @@ export function AskCard({
           z,
           rotate,
           rotateX: tip,
-          scale,
           visibility: drop ? 'visible' : 'hidden',
         }}
       >
@@ -224,7 +211,15 @@ export function RoundCounter({
               opacity: { duration: 0.2, delay: i * 0.07 },
             }}
           >
-            <span className="trim-cap leading-none">{n}</span>
+            {/* A win's tick replaces the number: it goes as the tick starts drawing in. */}
+            <motion.span
+              className="trim-cap leading-none"
+              initial={false}
+              animate={{ opacity: result?.outcome === 'win' ? 0 : 1 }}
+              transition={{ delay: result?.outcome === 'win' ? markDelay : 0, duration: 0.12, ease: 'easeOut' }}
+            >
+              {n}
+            </motion.span>
             {result && <Mark result={result} delay={markDelay} />}
           </motion.div>
         )
