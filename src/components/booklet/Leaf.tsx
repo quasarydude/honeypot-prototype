@@ -13,7 +13,7 @@ import { PAGE_H, PAGE_W, SCENE } from './settings.ts'
  * Everything is plain 3D transforms, so phones composite it without repainting.
  */
 
-const STRIPS = SCENE.strips // 10 by default; ?strips=5 for the old build
+const STRIPS = SCENE.strips // 5 by default (10 was tried: not worth the extra layers)
 const STRIP_W = PAGE_W / STRIPS
 /**
  * Which way the sheet curls mid-turn.

@@ -23,8 +23,8 @@ export const SCENE = {
   lens: num('lens', 1100),
   /** With a tilt, level the camera to straight-on for the final page (keeps text crisp). */
   level: flag('level', true),
-  /** Hinged strips each page is built from for its bend (more = smoother curve, more layers). Try ?strips=5. */
-  strips: Math.max(2, Math.min(20, Math.round(num('strips', 10)))),
+  /** Hinged strips each page is built from for its bend (more = smoother curve, more layers). Try ?strips=10. */
+  strips: Math.max(2, Math.min(20, Math.round(num('strips', 5)))),
   /** Number of fake pages riffled past before the target page. */
   fillers: Math.max(0, Math.min(12, Math.round(num('fillers', 3)))),
 }
