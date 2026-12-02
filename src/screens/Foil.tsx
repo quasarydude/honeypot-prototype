@@ -82,6 +82,10 @@ export function Foil() {
   // The book's left half as one leaf (the cover, inside up), so it can fold shut over the right.
   const shut = useMotionValue(1);
   const shutFlop = useMotionValue(0);
+  // Shut: the cover has landed. From here the book is just the flat cover photo (as Figma's
+  // "Booklet 1"): the photo has its own page edges, so the real page underneath is hidden (it
+  // poked out unevenly around them), and the bendable cover's strip seams go with it.
+  const [closed, setClosed] = useState(false);
   const bookX = useMotionValue(0);
   // Camera on the book: starts at the open-page framing (FRAME).
   const camY = useMotionValue(FRAME.y);
@@ -105,10 +109,8 @@ export function Foil() {
       duration: CLOSE.duration,
       ease: [0.55, 0, 0.25, 1],
     });
-    animate(shutFlop, [0, -CLOSE.bend * 0.4, 0], {
-      duration: 0.22,
-      ease: "easeOut",
-    });
+    // Lands flat and stays flat: a board cover, it doesn't wobble.
+    setClosed(true);
     await animate(bookX, -window.innerWidth - PAGE_W * 1.2, {
       duration: CLOSE.exit,
       ease: [0.55, 0, 0.85, 0.35],
@@ -175,8 +177,8 @@ export function Foil() {
             className="absolute"
             style={{ left: -PAGE_W / 2, top: 0, transformStyle: "preserve-3d" }}
           >
-            {/* Underneath: the "Flip the card…" page. */}
-            <div className="absolute" style={{ left: 0, top: -PAGE_H / 2 }}>
+            {/* Underneath: the "Flip the card…" page (hidden once the book is shut: see `closed`). */}
+            <div className="absolute" style={{ left: 0, top: -PAGE_H / 2, visibility: closed ? "hidden" : "visible" }}>
               <Paper side="right">
                 <TacticHeading>
                   <p>Flip the card for inspiration, then</p>
@@ -205,6 +207,11 @@ export function Foil() {
                 }
                 back={<Paper side="left" />}
               />
+            ) : closed ? (
+              // Shut: the flat cover photo, exactly where the folded leaf's cover lies.
+              <div className="absolute" style={{ left: 0, top: -PAGE_H / 2, width: PAGE_W, height: PAGE_H, transform: "translateZ(2px)" }}>
+                <CoverFront />
+              </div>
             ) : (
               // The whole left half (cover + turned pages), lying inside-up exactly as the left
               // page did, folds over onto the right: the book is shut, cover up.

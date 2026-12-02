@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import paper from '../assets/booklet/paper.jpg'
 import topSecret from '../assets/assess/top-secret.png'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
-import { FillerPage, Paper } from '../components/booklet/Pages.tsx'
+import { FillerPage, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { MenuIcon } from '../components/Icons.tsx'
 import { PillButton } from '../components/PillButton.tsx'
@@ -46,6 +46,7 @@ function BlackCover() {
   return (
     <div
       data-face="black"
+      className="relative"
       style={{
         width: PAGE_W,
         height: PAGE_H,
@@ -53,7 +54,15 @@ function BlackCover() {
         background: 'linear-gradient(140deg, #2c2a2a 0%, #1f1d1d 40%, #171616 100%)',
         boxShadow: 'inset 0 0 0 1.5px rgba(255, 255, 255, 0.07), inset 16px 0 20px -14px rgba(0, 0, 0, 0.7)',
       }}
-    />
+    >
+      {/* Its title, one word to a line, centred on the cover (printed, so never redacted). The
+          left padding matches the tracking after each last letter, so the words centre by their ink. */}
+      <p className="absolute inset-0 flex flex-col items-center justify-center pl-[0.08em] text-center font-dreamboat text-[30px] leading-[1.15] tracking-[0.08em] text-commie-red uppercase">
+        <span>Field</span>
+        <span>Test</span>
+        <span>WIP</span>
+      </p>
+    </div>
   )
 }
 
@@ -99,6 +108,7 @@ export function Assess() {
     [leafCount],
   )
   const baseVisibility = useTransform(leaves[leafCount - 1].progress, (p) => (p > 0 ? 'visible' : 'hidden'))
+  const gutterVisibility = useTransform(leaves[0].progress, (p) => (p > 0.5 ? 'visible' : 'hidden'))
 
   useEffect(() => {
     preloadResultCards()
@@ -163,6 +173,13 @@ export function Assess() {
             className="absolute"
             style={{ left: 0, top: 0, x: -PAGE_W / 2, z, rotateZ: spin, rotateX: tip, transformStyle: 'preserve-3d' }}
           >
+            {/* Paper under the spine, so no hairline of table shows where the left and right
+                pages meet (as the booklet). Only once the cover is open (it would stick out past
+                the closed book). */}
+            <motion.div className="absolute" style={{ left: 0, top: 0, visibility: gutterVisibility }}>
+              <SpineGutter />
+            </motion.div>
+
             {/* The assessment page: the base of the right-hand stack, shown once the page above
                 it starts to lift (so it can't flicker through the stack). */}
             <motion.div className="absolute" style={{ left: 0, top: -PAGE_H / 2, visibility: baseVisibility }}>

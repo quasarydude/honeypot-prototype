@@ -7,10 +7,10 @@ import { ScribbleLayer } from '../ScribbleLayer.tsx'
 
 /**
  * Menu (Figma 129:689): Black Tape, the four sections in Commie Red Dreamboat down the middle,
- * the MNST logo near the bottom on a soft red glow, and the close × where the menu button was.
+ * the MNST logo near the bottom (no glow behind it), and the close × where the menu button was.
  *
  * It's scribbled on over whatever screen is open, in Black Tape, as the round start screen: the
- * background, glow, × and logo are one painted layer the marker reveals as it goes. Each item
+ * background, × and logo are one painted layer the marker reveals as it goes. Each item
  * appears redacted only as the marker passes its row (nothing shows ahead of it), then its bar
  * lifts. Closing rewinds the scribble, uncovering the screen.
  * Any screen's menu button opens it with `useMenu().open`. Quit game restarts the experience.
@@ -36,23 +36,6 @@ if (typeof document !== 'undefined') document.fonts.load('18px "TAY Dreamboat"')
 const logoImage = new Image()
 logoImage.src = logo
 
-/**
- * The glow behind the logo (Ellipse 36, 1088:8418): a 106px Commie Red disc blurred by 85px,
- * which spreads to a faint red haze (≈16% at its heart) fading out over ~250px.
- */
-function drawGlow(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  const R = 260
-  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R)
-  for (let i = 0; i <= 12; i++) {
-    const t = i / 12
-    // Gaussian falloff: what a blurred disc looks like.
-    const a = 0.17 * Math.exp(-((t * R) ** 2) / (2 * 105 ** 2))
-    g.addColorStop(t, `rgba(215, 12, 62, ${a.toFixed(4)})`)
-  }
-  ctx.fillStyle = g
-  ctx.fillRect(cx - R, cy - R, R * 2, R * 2)
-}
-
 export function Menu({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   return <AnimatePresence>{isOpen && <MenuPanel key="menu" onClose={onClose} />}</AnimatePresence>
 }
@@ -69,7 +52,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
   const listRef = useRef<HTMLUListElement>(null)
   const rows = useRef<number[]>([]) // each item's bottom edge (layer px)
   const [passed, setPassed] = useState(0) // how many items the marker has gone past
-  // The menu's ground is painted on as one layer (Black Tape, glow, ×, logo), so it appears
+  // The menu's ground is painted on as one layer (Black Tape, ×, logo), so it appears
   // exactly where the marker has been. Once painted, the live (tappable) menu takes its place,
   // laid out in the same spot, so the swap can't be seen.
   const [painted, setPainted] = useState(false)
@@ -94,8 +77,6 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
             return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height }
           }
           const logoBox = at(logoRef.current!)
-          // The glow sits 14px below the logo's centre (Figma: disc centre y 723, logo 709).
-          drawGlow(ctx, logoBox.x + logoBox.w / 2, logoBox.y + logoBox.h / 2 + 14)
           // ×: the icon's own path, stroked where it sits.
           const x = at(closeRef.current!)
           ctx.save()

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import paper from '../../assets/booklet/paper.jpg'
 import cover from '../../assets/booklet/cover.webp'
+import emblem from '../../assets/booklet/cover-emblem.svg'
 import { PAGE_H, PAGE_W } from './settings.ts'
 
 /**
@@ -59,8 +60,23 @@ export function SpineGutter({ width = 6 }: { width?: number }) {
   )
 }
 
+// The fox emblem (Figma "Booklet 1", 1288:1018): 65.34 × 64 on the 275 × 444 cover, dead
+// centre. Scaled to the cover's page size here.
+const EMBLEM = { w: 65.343 * (PAGE_W / 275), h: 64 * (PAGE_W / 275) }
+
 export function CoverFront() {
-  return <img src={cover} alt="" draggable={false} className="block size-full select-none" style={{ width: PAGE_W, height: PAGE_H }} />
+  return (
+    <div className="relative" style={{ width: PAGE_W, height: PAGE_H }}>
+      <img src={cover} alt="" draggable={false} className="block size-full max-w-none select-none" />
+      <img
+        src={emblem}
+        alt=""
+        draggable={false}
+        className="absolute max-w-none select-none"
+        style={{ left: (PAGE_W - EMBLEM.w) / 2, top: (PAGE_H - EMBLEM.h) / 2, width: EMBLEM.w, height: EMBLEM.h }}
+      />
+    </div>
+  )
 }
 
 /** Inside of the cover: the same red card stock, plain. */
