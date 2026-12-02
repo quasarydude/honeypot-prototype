@@ -278,7 +278,7 @@ export function Foil() {
       />
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
-      <RoundCounter show={landed} away={raised || leaving} round={1} />
+      <RoundCounter show={landed} away={raised} round={1} />
 
       {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred,
           300px wide), plain text (user, 2026-11-25); fades away when the card goes back down. */}

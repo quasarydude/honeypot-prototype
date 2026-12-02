@@ -1,4 +1,4 @@
-import { animate, motion, useMotionValue, type MotionValue } from 'motion/react'
+import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { useEffect } from 'react'
 import green from '../../assets/assess/card-green.webp'
 import red from '../../assets/assess/card-red.webp'
@@ -13,6 +13,11 @@ import dagger from '../../assets/assess/dagger.svg'
  * It's SLAMMED down onto the table over the answers: brought down hard from above (and from the
  * player's side, below the screen), accelerating all the way, it hits flat with a jolt, the
  * book and everything on the table jumps (`shake`), and the card skids a touch and settles.
+ *
+ * Its shadow lies on the table (it isn't carried with the card): lit from the top left, it's
+ * big, soft, faint and well off to the side while the card is up near the camera, and draws in,
+ * sharpens and darkens as the card comes down, ending as a tight contact shadow at the card's
+ * edge plus a faint ambient darkening around it.
  */
 
 export type Result = 'success' | 'failure'
@@ -25,10 +30,10 @@ export function preloadResultCards() {
 
 const W = 354
 const H = 480
-// The card's shadow on the page. Drawn as its own layer: a drop-shadow filter on the 3D-animated
-// card made Chrome leave part of the card unpainted (text cut off mid-line).
-const SHADOW = '0 18px 16px rgba(0, 0, 0, 0.45)'
-const ART_INSET = (W - (H * 1363) / 1945) / 2 // the card stock art is narrower than the box (contain)
+// The shadow, in a warm dark (it lies on cream paper, so it shouldn't read as grey), in two layers
+// whose look follows the card's height above the table (z, 0…SLAM.from.z).
+const SHADOW_INK = 'rgb(38, 22, 14)'
+const LIGHT = { x: 0.08, y: 0.12 } // shadow offset per px of height (light from the top left)
 
 const CARDS = {
   success: {
@@ -73,6 +78,18 @@ export function ResultCard({ result, shake }: { result: Result; shake: { x: Moti
   const spin = useMotionValue(card.turn + SLAM.from.spin)
   const scale = useMotionValue(1)
 
+  // The shadow on the table, from the card's height. Ambient: a faint, wide darkening that grows,
+  // softens and slides off with height. Contact: the hard dark line where the card meets the
+  // paper, there only while it's (almost) touching.
+  const lift = useTransform(z, (v) => Math.max(0, v) / SLAM.from.z) // 0 on the table … 1 at the top
+  const ambientX = useTransform(z, (v) => 3 + v * LIGHT.x)
+  const ambientY = useTransform(z, (v) => 6 + v * LIGHT.y)
+  const ambientBlur = useTransform(lift, (k) => `blur(${9 + 30 * k}px)`)
+  const ambientOpacity = useTransform(lift, (k) => 0.3 * (1 - 0.65 * k))
+  const ambientScale = useTransform(lift, (k) => 1.01 + 0.06 * k)
+  const contactBlur = useTransform(z, (v) => `blur(${Math.min(1.2 + v * 0.25, 6)}px)`)
+  const contactOpacity = useTransform(z, (v) => 0.6 * Math.max(0, 1 - v / 24))
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -101,17 +118,31 @@ export function ResultCard({ result, shake }: { result: Result; shake: { x: Moti
       className="pointer-events-none absolute top-1/2 left-1/2 z-10"
       style={{ width: 0, height: 0, perspective: 1100, perspectiveOrigin: '0 0' }}
     >
+      {/* The shadow: on the table (no z), under wherever the card is. */}
+      <motion.div
+        aria-hidden
+        className="absolute"
+        style={{ left: -W / 2, top: -H / 2, width: W, height: H, y, rotate: spin }}
+      >
+        <motion.div
+          className="absolute inset-0"
+          style={{ x: ambientX, y: ambientY, scale: ambientScale, filter: ambientBlur, opacity: ambientOpacity }}
+        >
+          <CardShape art={card.art} />
+        </motion.div>
+        <motion.div
+          className="absolute inset-0"
+          style={{ x: 1.5, y: 3, filter: contactBlur, opacity: contactOpacity }}
+        >
+          <CardShape art={card.art} />
+        </motion.div>
+      </motion.div>
       <motion.div
         role="status"
         aria-label={`${card.label}: ${card.heading.join(' ')}`}
         className="pointer-events-auto absolute flex flex-col items-center rounded-[14px]"
         style={{ left: -W / 2, top: -H / 2, width: W, height: H, z, y, rotate: spin, scale }}
       >
-        <div
-          aria-hidden
-          className="absolute inset-y-0 rounded-[14px]"
-          style={{ left: ART_INSET, right: ART_INSET, boxShadow: SHADOW }}
-        />
         <div className={`relative flex min-h-px w-[354px] flex-1 flex-col items-center justify-center gap-[24px] overflow-clip rounded-[14px] ${card.pad}`}>
           <img
             src={card.art}
@@ -150,4 +181,10 @@ export function ResultCard({ result, shake }: { result: Result; shake: { x: Moti
       </motion.div>
     </div>
   )
+}
+
+/** The card's exact outline (from its art), filled with shadow ink. Blur goes on a parent: a filter on the masked element itself would be cut off by the mask. */
+function CardShape({ art }: { art: string }) {
+  const mask = `url(${art}) center / contain no-repeat`
+  return <div className="absolute inset-0" style={{ background: SHADOW_INK, mask, WebkitMask: mask }} />
 }

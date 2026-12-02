@@ -9,9 +9,9 @@ import {
   type PanInfo,
 } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import eye from '../assets/booklet/eye.webp'
-import hand from '../assets/booklet/hand.webp'
-import scales from '../assets/booklet/scales.webp'
+import operative from '../assets/booklet/operative.png'
+import charm from '../assets/booklet/charm.png'
+import conversation from '../assets/booklet/conversation.png'
 import cover from '../assets/booklet/cover.webp'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
@@ -46,7 +46,8 @@ const LEAF_GAP = 0.8 // px between stacked leaves
 const CLOSED = { s: 275 / PAGE_W, y: 0 } // "Booklet 1": cover 275 × 444, centred, upright
 const PAGE = { s: 1.02, y: -48, turn: 3 } // "Player 1 Accept (One)": open page, turned 3°
 
-/** The first page's corner curl (px folded along each edge, at page size). */
+/** The corner curl on the first two mission pages (px folded along each edge, at page size). */
+const CURL_PAGES = 2
 const CURL = {
   after: 0.6, // s after swiping is enabled before it first appears
   rest: 26, // the small dog-ear it settles at
@@ -68,33 +69,51 @@ const SWIPE = {
 }
 
 /**
- * Mission pages, all in the layout of the Figma mockup: an emblem, then groups of lines.
- * `display` lines are TAY Dreamboat (the big words), `serif` lines are Prelom.
- *   Page 1: "Player 1 Accept (One)" (1121:9163)
- *   Page 2: words and emblem from "Player 1 Accept (Two)" (1135:9538)
- *   Page 3: words and emblem from "Player 1 Accept (Three)" (1135:9578)
+ * Mission pages: a large pencil illustration, the copy under it, and BURN AFTER READING.
+ *   Page 1: "Player 1 Accept (One)" (1121:9163): illustration at the top, copy at the foot.
+ *   Page 2: "Player 1 Accept (Two)" (1135:9538): illustration and copy together, centred.
+ *   Page 3: "Player 1 Accept (Three)" (1135:9578): as page 2.
+ * Copy comes in groups (stacked tight, `gap` px between groups). `display` lines are TAY
+ * Dreamboat 24 (the big words), `serif` lines Prelom SemiBold at `size`.
  */
-type Line = { style: 'serif' | 'display'; text: string }
-type Mission = { emblem: keyof typeof EMBLEMS; groups: Line[][] }
-const EMBLEMS = { eye, hand, scales }
-const serif = (text: string): Line => ({ style: 'serif', text })
+type Line = { style: 'serif' | 'display'; text: string; size?: 18 | 24 }
+type Mission = {
+  art: string
+  layout: 'spread' | 'centred'
+  width: number // copy column width
+  tracking: number
+  gap?: number
+  groups: Line[][]
+}
+// How far below the page's centre the content sits (Figma: its centre is ~7px below the page's).
+const COPY_DROP = 7
+const serif = (text: string, size: 18 | 24 = 18): Line => ({ style: 'serif', text, size })
 const display = (text: string): Line => ({ style: 'display', text })
 const MISSIONS: Mission[] = [
   {
-    emblem: 'eye',
-    groups: [[serif('A known'), display('OPERATIVE'), serif('has taken a keen interest in you.')]],
+    art: operative,
+    layout: 'spread',
+    width: 213,
+    tracking: 0.6,
+    groups: [[serif('A known'), display('OPERATIVE'), serif('has taken a keen'), serif('interest in you.')]],
   },
   {
-    emblem: 'hand',
+    art: charm,
+    layout: 'centred',
+    width: 274,
+    tracking: 0.48,
+    gap: 16,
     groups: [
-      [display('CHARM'), serif('them.')],
-      [display('MANIPULATE'), serif('them.')],
-      [display('OUTMANEUVER'), serif('them.')], // Figma has the typo "OUTMANUEVER"
+      [display('CHARM,'), display('MANIPULATE,'), display('OUTMANEUVER')], // Figma has the typo "OUTMANUEVER"
+      [serif('them.', 24)],
     ],
   },
   {
-    emblem: 'scales',
-    groups: [[display('CONVERSATION'), serif('is your greatest'), serif('weapon.')]],
+    art: conversation,
+    layout: 'centred',
+    width: 310,
+    tracking: 0.6,
+    groups: [[display('CONVERSATION'), serif('is your greatest', 24), serif('weapon.', 24)]],
   },
 ]
 
@@ -141,11 +160,13 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const [active, setActive] = useState(0) // mission page currently showing
   const [seen, setSeen] = useState(0) // furthest mission page shown (its text stays revealed)
 
-  // A dog-eared corner on the first mission page that lifts now and then, enticing a swipe.
-  // It appears once swiping is enabled and tucks away for good as soon as the user swipes.
-  const [swiped, setSwiped] = useState(false)
+  // A dog-eared corner on the first two mission pages that lifts now and then, enticing a swipe.
+  // It appears once swiping is enabled (on page 2, once it's showing) and tucks away while a
+  // page is being dragged; once a page has been swiped on from, its curl is gone for good.
+  const [swipedFrom, setSwipedFrom] = useState(-1) // furthest page a forward swipe started on
+  const [dragging, setDragging] = useState(false)
   const curl = useMotionValue(0)
-  const showCurl = interactive && active === 0 && !swiped
+  const showCurl = interactive && !dragging && active < CURL_PAGES && active > swipedFrom
   useEffect(() => {
     if (!showCurl) {
       const out = animate(curl, 0, { duration: 0.2, ease: 'easeIn' })
@@ -178,7 +199,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
       stopped = true
       current?.stop()
     }
-  }, [showCurl]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showCurl, active]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaves from the top of the stack down: cover, fillers, then every mission page but the
   // last. The last mission page is the base of the right-hand stack and never turns.
@@ -201,7 +222,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000))
 
     const run = async () => {
-      await Promise.all([document.fonts.ready, decode(cover), decode(paper), decode(eye)])
+      await Promise.all([document.fonts.ready, decode(cover), decode(paper), ...MISSIONS.map((m) => decode(m.art))])
       if (cancelled) return
 
       // 1. Falls straight down from above, slightly askew; one edge hits the desk first,
@@ -272,10 +293,11 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
       // Drag left → turn the current page forward. Drag right → bring the previous one back.
       if (dx < 0 && active < MISSIONS.length - 1) {
         drag.current = { leaf: missionLeaf(active), dir: 1 }
-        setSwiped(true) // the corner curl has done its job
+        setSwipedFrom((p) => Math.max(p, active)) // this page's curl has done its job
       }
       else if (dx > 0 && active > 0) drag.current = { leaf: missionLeaf(active - 1), dir: -1 }
       else return
+      setDragging(true)
     }
     const { leaf, dir } = drag.current
     const amount = Math.max(0, (dir === 1 ? -dx : dx) / SWIPE.distance)
@@ -287,6 +309,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const current = drag.current
     drag.current = null
     if (!current) return
+    setDragging(false)
     const { leaf, dir } = current
     const amount = (dir === 1 ? -info.offset.x : info.offset.x) / SWIPE.distance
     const flicked = dir === 1 ? info.velocity.x < -SWIPE.flick : info.velocity.x > SWIPE.flick
@@ -395,7 +418,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                         <MissionPage
                           mission={MISSIONS[def.index]}
                           start={pageStart(def.index)}
-                          curl={def.index === 0 ? curl : undefined}
+                          curl={def.index === active && def.index < CURL_PAGES ? curl : undefined}
                         />
                       </Paper>
                     )
@@ -483,40 +506,57 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 }
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
-/** Mission page layout (1121:9172): emblem + copy, redacted until the page is first shown. */
+/** Each copy group is trimmed to its capitals (as in Figma): the top of its first line, the foot of its last. */
+const trim = (line: number, lines: number) =>
+  lines === 1 ? 'trim-cap' : line === 0 ? '[text-box:trim-start_cap_alphabetic]' : line === lines - 1 ? '[text-box:trim-end_cap_alphabetic]' : ''
+
+/** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
   let order = 0
+  const spread = mission.layout === 'spread'
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-[42px] pb-[24px]">
-      <img
-        src={EMBLEMS[mission.emblem]}
-        alt=""
-        className="h-[107px] w-[100px] object-contain"
-        draggable={false}
-      />
-      <div className="flex w-[290px] flex-col items-center gap-[14px] text-center text-commie-red">
-        {mission.groups.map((group, g) => (
-          <div key={g} className="flex flex-col items-center">
-            {group.map((line, l) => (
-              <Redact
-                key={l}
-                as="p"
-                className={
-                  line.style === 'display'
-                    ? 'font-dreamboat text-[24px] leading-[1.3] tracking-[0.6px]'
-                    : 'max-w-[220px] font-serif text-[18px] leading-[1.3] font-semibold tracking-[0.6px]'
-                }
-                start={start}
-                delay={order++ * 0.12}
-                stagger={0.16}
-                ignoreView
-              >
-                {line.text}
-              </Redact>
+    <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
+      <div
+        className={`flex w-[274px] flex-col items-center ${spread ? 'justify-between' : 'justify-center gap-[30px]'}`}
+        style={{ height: spread ? 514 : 566 }}
+      >
+        {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
+        <img src={mission.art} alt="" draggable={false} className="h-[339px] w-[212px] shrink-0 object-cover select-none" />
+        <div className="flex flex-col items-center gap-[30px] text-center text-commie-red">
+          <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap, letterSpacing: mission.tracking }}>
+            {mission.groups.map((group, g) => (
+              <div key={g} className="flex flex-col items-center">
+                {group.map((line, l) => (
+                  <Redact
+                    key={l}
+                    as="p"
+                    className={`${trim(l, group.length)} ${
+                      line.style === 'display'
+                        ? 'font-dreamboat text-[24px] leading-[1.3]'
+                        : `font-serif leading-[1.3] font-semibold ${line.size === 24 ? 'text-[24px]' : 'text-[18px]'}`
+                    }`}
+                    start={start}
+                    delay={order++ * 0.12}
+                    stagger={0.16}
+                    ignoreView
+                  >
+                    {line.text}
+                  </Redact>
+                ))}
+              </div>
             ))}
           </div>
-        ))}
+          <Redact
+            as="p"
+            className="w-[213px] font-display text-[6px] leading-[1.3] tracking-[0.12px] uppercase"
+            start={start}
+            delay={order++ * 0.12}
+            ignoreView
+          >
+            Burn after reading
+          </Redact>
+        </div>
       </div>
       {curl && <PageCurl size={curl} />}
     </div>

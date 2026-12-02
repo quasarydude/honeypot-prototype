@@ -1,7 +1,7 @@
-// SVG player (light build): draws this animation's track mattes, which the canvas player skips.
-import lottie from 'lottie-web/build/player/lottie_light'
 import { animate } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import lottie from 'lottie-web/build/player/lottie_light'
+import flag from '../assets/splash/flag.webm'
 import splashAnimation from '../assets/splash/text.json'
 import introBackground from '../assets/intro-background.jpg'
 import { drawStamps } from '../components/ask/brush.ts'
@@ -9,24 +9,57 @@ import { DRAW, EASE_IN, loadTip, rhythm, scribbleStamps, stampsAt } from '../com
 
 /**
  * Splash: the very start of the experience.
- *   1. Solid Black Tape, with the text animation (Honeypot/_assets/
- *      MakeNoSmallThings_Text_Aquamarine.lottie, recoloured Commie Red, 147 × 140, shown at 66%,
- *      1.5s) playing once, centred.
- *   2. A beat.
- *   3. The scribble reveal: the same hand-drawn marker as the round start screen, but here the
- *      brush lifts the splash away, pass by pass down the screen, uncovering the first screen
+ *   1. Solid Black Tape, with the MNST flag (Honeypot/_assets/MNST_flag.webm: 1920², 8.3s, the
+ *      red flag waving on near-black) playing once, in its own colours (no tint), centred. Its
+ *      near-black ground is blended away ("lighten"), so the flag sits straight on Black Tape.
+ *      Alongside it, small in the bottom-right corner (32px in), the MAKE NO SMALL THINGS text
+ *      animation (Lottie, Commie Red) plays once, from 0.5s in, and holds its last frame.
+ *   2. After 3s, the scribble reveal: the same hand-drawn marker as the round start screen, but
+ *      here the brush lifts the splash away (the flag still waving under it), pass by pass down
+ *      the screen, uncovering the first screen
  *      underneath (`onReveal` mounts it; it holds still until `onDone`). Any corners the
  *      scribble misses fade away at the end, then `onDone`.
  */
 
-const BEAT = 0.5 // s: pause after the animation finishes, before the scribble
 const CLEAR = 0.25 // s: the last missed corners fading out
 const BLACK_TAPE = '#1b1b1b'
+const SIZE = 300 // px: the video's square on screen (the flag itself waves across ~half of it)
+// The flag's waving area (union over the whole clip) sits a touch low in the frame, so the
+// video is nudged to put that area's centre on the screen's centre (frame px of 1920).
+const OFFSET = { x: (966 - 960) / 1920, y: (1014 - 960) / 1920 }
+const TEXT = { w: 97 * 0.75, h: 92.4 * 0.75, margin: 32 } // the text animation, small in the corner (≈49% of its 147 × 140)
+const TEXT_DELAY = 0.5 // s after the flag starts before the text animation starts
+const MOUNT_AHEAD = 0.6 // s before the scribble that the first screen mounts underneath
+const SHOW = 3 // s: how long the splash shows before the scribble starts
+
+/** The text animation's current frame as an image (its SVG, serialised), with where it sits. */
+async function snapshot(el: HTMLElement, scale: number) {
+  const svg = el.querySelector('svg')
+  if (!svg) return null
+  const rect = el.getBoundingClientRect()
+  const copy = svg.cloneNode(true) as SVGSVGElement
+  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  copy.setAttribute('width', String(rect.width * scale))
+  copy.setAttribute('height', String(rect.height * scale))
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }))
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    return { img, rect }
+  } catch {
+    return null
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
 
 export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () => void }) {
   const sectionRef = useRef<HTMLElement>(null)
-  const animRef = useRef<HTMLDivElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const textRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const flagRef = useRef<HTMLCanvasElement>(null)
   const [revealing, setRevealing] = useState(false)
 
   useEffect(() => {
@@ -37,96 +70,158 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       document.fonts.load(font).catch(() => undefined)
     }
 
-    const scale = Math.min(window.devicePixelRatio || 1, 2)
+    const video = videoRef.current!
     const anim = lottie.loadAnimation({
-      container: animRef.current!,
+      container: textRef.current!,
       renderer: 'svg',
       loop: false,
-      autoplay: true,
+      autoplay: false, // starts TEXT_DELAY after the flag
       animationData: splashAnimation,
       rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
     })
-
+    const scale = Math.min(window.devicePixelRatio || 1, 2)
     let stopped = false
+    let finished = false
     let run: ReturnType<typeof animate> | undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
+    let frame = 0
 
-    /** A copy of the animation's last frame as an image (the SVG is self-contained). */
-    const snapshot = async () => {
-      const svg = animRef.current?.querySelector('svg')
-      if (!svg) return null
-      const r = svg.getBoundingClientRect()
-      const copy = svg.cloneNode(true) as SVGSVGElement
-      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-      // At full pixel size, so it stays sharp on retina screens.
-      copy.setAttribute('width', String(r.width * scale))
-      copy.setAttribute('height', String(r.height * scale))
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }))
-      const img = new Image()
-      img.src = url
-      try {
-        await img.decode()
-        return { img, rect: r }
-      } finally {
-        URL.revokeObjectURL(url)
+    // The flag is drawn into its own canvas every frame from the very start (Black Tape, then
+    // the video's frame with "lighten", which drops its near-black ground), rather than shown as
+    // the <video> itself: swapping the video for a canvas copy as the mask started made the
+    // flag visibly jump (video and canvas don't render colour and frames identically).
+    const flagView = flagRef.current!
+    const v = video.getBoundingClientRect()
+    const box = sectionRef.current!.getBoundingClientRect()
+    const flagAt = { x: v.left - box.left, y: v.top - box.top }
+    const fw = Math.round(v.width * scale)
+    const fh = Math.round(v.height * scale)
+    flagView.width = fw
+    flagView.height = fh
+    Object.assign(flagView.style, { left: `${flagAt.x}px`, top: `${flagAt.y}px`, width: `${v.width}px`, height: `${v.height}px` })
+    const fctx = flagView.getContext('2d')!
+    const mask = document.createElement('canvas') // the scribble's strokes so far, over the flag's square
+    mask.width = fw
+    mask.height = fh
+    const maskCtx = mask.getContext('2d')!
+    let masked = false
+    const drawFlag = () => {
+      fctx.globalCompositeOperation = 'copy'
+      fctx.fillStyle = BLACK_TAPE
+      fctx.fillRect(0, 0, fw, fh)
+      if (video.readyState >= 2) {
+        fctx.globalCompositeOperation = 'lighten'
+        fctx.drawImage(video, 0, 0, fw, fh)
       }
+      if (masked) {
+        fctx.globalCompositeOperation = 'destination-out'
+        fctx.drawImage(mask, 0, 0)
+      }
+      fctx.globalCompositeOperation = 'source-over'
     }
+    const loop = () => {
+      if (stopped) return
+      drawFlag()
+      frame = requestAnimationFrame(loop)
+    }
+    frame = requestAnimationFrame(loop)
 
-    const reveal = (frame: Awaited<ReturnType<typeof snapshot>>, tip: HTMLCanvasElement) => {
+    const reveal = (tip: HTMLCanvasElement, text: Awaited<ReturnType<typeof snapshot>>) => {
       const section = sectionRef.current
       const view = canvasRef.current
       if (!section || !view || stopped) return
 
-      // Freeze the splash (Black Tape + the animation's last frame) into one canvas, all in one
-      // go: nothing is awaited between clearing the canvas and drawing the frame, so the canvas
-      // never shows plain black over the live animation (that read as a flash).
+      // The still splash (Black Tape + the text) goes into a canvas, drawn ONCE; each brush
+      // stamp just erases it. The flag is already a canvas of its own (drawn from the start, so
+      // nothing is swapped as the mask starts); the strokes are cut out of it from a mask.
       const origin = section.getBoundingClientRect()
-      view.width = Math.round(origin.width * scale)
-      view.height = Math.round(origin.height * scale)
+      const W = Math.round(origin.width * scale)
+      const H = Math.round(origin.height * scale)
+      view.width = W
+      view.height = H
       const ctx = view.getContext('2d')!
       ctx.fillStyle = BLACK_TAPE
-      ctx.fillRect(0, 0, view.width, view.height)
-      if (frame) {
-        const r = frame.rect
-        ctx.drawImage(frame.img, (r.left - origin.left) * scale, (r.top - origin.top) * scale, r.width * scale, r.height * scale)
+      ctx.fillRect(0, 0, W, H)
+      if (text) {
+        const r = text.rect
+        ctx.drawImage(text.img, (r.left - origin.left) * scale, (r.top - origin.top) * scale, r.width * scale, r.height * scale)
       }
-      setRevealing(true) // swap the live animation for the frozen copy
-      onReveal() // mount the first screen underneath
+      ctx.globalCompositeOperation = 'destination-out'
+
+      setRevealing(true) // the still canvas takes over from the live text; the flag is already canvas
 
       // Lift it off with the scribble: every stamp of the brush clears the splash beneath it.
       const stamps = scribbleStamps(origin.width, origin.height)
       const times = rhythm(stamps, origin.width)
-      ctx.globalCompositeOperation = 'destination-out'
+      // The same stamps, shifted into the flag square's own pixels.
+      const local = stamps.map((st) => ({ ...st, x: st.x - flagAt.x, y: st.y - flagAt.y }))
       let done = 0
       run = animate(0, 1, {
         duration: DRAW,
         ease: EASE_IN,
-        onUpdate: (v) => {
-          const upTo = stampsAt(times, v)
+        onUpdate: (p) => {
+          const upTo = stampsAt(times, p)
           drawStamps(ctx, tip, stamps, done, upTo, scale)
+          drawStamps(maskCtx, tip, local, done, upTo, scale)
+          masked = true
           done = upTo
         },
         onComplete: () => {
           // Fade away whatever corners the hand missed, then hand over.
-          run = animate(view, { opacity: 0 }, { duration: CLEAR, ease: 'easeOut', onComplete: () => onDone() })
+          run = animate(section, { opacity: 0 }, {
+            duration: CLEAR,
+            ease: 'easeOut',
+            onComplete: () => {
+              cancelAnimationFrame(frame)
+              video.pause()
+              onDone()
+            },
+          })
         },
       })
     }
 
-    anim.addEventListener('complete', () => {
-      // Get the frozen frame and the brush ready during the beat, then reveal on time.
-      const ready = Promise.all([snapshot(), loadTip()])
-      timer = setTimeout(async () => {
-        const [frame, tip] = await ready
-        reveal(frame, tip)
-      }, BEAT * 1000)
-    })
+    // After SHOW seconds of the splash (or if the flag can't play at all), reveal. The brush
+    // loads meanwhile; the text (1.5s) has finished and holds its last frame by then.
+    const tipReady = loadTip()
+    const finish = () => {
+      if (finished) return
+      finished = true
+      clearTimeout(cut)
+      clearTimeout(mount)
+      onReveal() // (already mounted if the flag played; App ignores a repeat)
+      ;(async () => {
+        if (anim.currentFrame < anim.totalFrames - 1) anim.goToAndStop(anim.totalFrames - 1, true)
+        const [tip, text] = await Promise.all([tipReady, snapshot(textRef.current!, scale)])
+        reveal(tip, text)
+      })()
+    }
+    // Timed from when the flag actually starts moving.
+    let cut: ReturnType<typeof setTimeout> | undefined
+    let textStart: ReturnType<typeof setTimeout> | undefined
+    let mount: ReturnType<typeof setTimeout> | undefined
+    const started = () => {
+      clearTimeout(cut)
+      cut = setTimeout(finish, SHOW * 1000)
+      // Mount the first screen underneath (hidden by the splash) a little before the scribble,
+      // so its setup isn't done in the reveal's first frames.
+      mount = setTimeout(onReveal, (SHOW - MOUNT_AHEAD) * 1000)
+      textStart = setTimeout(() => anim.play(), TEXT_DELAY * 1000)
+    }
+    video.addEventListener('playing', started, { once: true })
+    video.addEventListener('error', finish)
+    // Autoplay can be refused (e.g. Low Power Mode on iPhone): don't hold the experience on it.
+    video.play().catch(finish)
 
     return () => {
       stopped = true
-      clearTimeout(timer)
+      clearTimeout(cut)
+      clearTimeout(textStart)
+      clearTimeout(mount)
+      cancelAnimationFrame(frame)
       run?.stop()
       anim.destroy()
+      video.removeEventListener('playing', started)
+      video.removeEventListener('error', finish)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -137,15 +232,39 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       className="absolute inset-0 z-50"
       style={{ background: revealing ? 'transparent' : BLACK_TAPE }}
     >
-      {/* The animation, centred at 66% of its own size (147 × 140 → 97 × 92.4). */}
-      <div
-        ref={animRef}
+      {/* The flag video, centred (by its waving area): it plays here, invisibly, and is shown
+          through the flag canvas below (which sits exactly over it). */}
+      <video
+        ref={videoRef}
+        src={flag}
         aria-hidden
-        className="absolute top-1/2 left-1/2 h-[92.4px] w-[97px] -translate-x-1/2 -translate-y-1/2"
-        style={{ visibility: revealing ? 'hidden' : 'visible' }}
+        muted
+        playsInline
+        preload="auto"
+        className="absolute top-1/2 left-1/2 max-w-none"
+        style={{
+          width: SIZE,
+          height: SIZE,
+          transform: `translate(${-50 - OFFSET.x * 100}%, ${-50 - OFFSET.y * 100}%)`,
+          opacity: 0.001, // laid out and playing, but shown through the flag canvas (kept just above 0 so no browser skips decoding it)
+        }}
       />
-      {/* The frozen splash, lifted away by the scribble. */}
+      {/* MAKE NO SMALL THINGS, small in the bottom-right corner. */}
+      <div
+        ref={textRef}
+        aria-hidden
+        className="absolute"
+        style={{
+          right: TEXT.margin,
+          bottom: TEXT.margin,
+          width: TEXT.w,
+          height: TEXT.h,
+          visibility: revealing ? 'hidden' : 'visible',
+        }}
+      />
+      {/* The splash, lifted away by the scribble: the still parts, and the live flag over them. */}
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
+      <canvas ref={flagRef} aria-hidden className="absolute" />
     </section>
   )
 }

@@ -3,8 +3,10 @@ import {
   motion,
   useMotionTemplate,
   useMotionValue,
+  useMotionValueEvent,
   useSpring,
   useTransform,
+  type MotionValue,
 } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import packImg from '../../assets/foil/pack.webp'
@@ -82,6 +84,17 @@ const GLINT = {
   from: { x: -300, y: -380 }, // px: off the pack's top-left…
   to: { x: 300, y: 380 }, // …to off its bottom-right
   park: { x: 300, y: 380 }, // where it waits between sweeps (off the pack, so invisible)
+}
+
+/**
+ * The beckoning corner: the pack's top-right corner creased over towards the reader (px folded
+ * along each edge), lifting a little further every few seconds while the pack waits.
+ */
+const CORNER = {
+  after: 0.9, // s after the pack lands before it first creases
+  rest: 14, // the small crease it settles at
+  peek: 26, // how far it bends over each time it beckons
+  every: 2.6, // s between beckons
 }
 
 /**
@@ -337,6 +350,48 @@ export function FoilPack({
   const sheenY = useTransform([lightY, sweepY], ([l, s]: number[]) => l * 190 + s)
   const sheen = useMotionTemplate`translate3d(${sheenX}px, ${sheenY}px, 0)`
 
+  // ---- Beckoning corner ----
+  // While the pack waits, its top-right corner is creased over (the body is clipped along the
+  // crease, and FoilCorner draws the folded-over flap). Gone the moment tearing starts.
+  const corner = useMotionValue(0)
+  useEffect(() => {
+    if (phase !== 'ready') {
+      corner.jump(0)
+      return
+    }
+    let stopped = false
+    let current: ReturnType<typeof animate> | undefined
+    const play = async (run: ReturnType<typeof animate>) => {
+      current = run
+      await run
+    }
+    ;(async () => {
+      await new Promise((r) => setTimeout(r, CORNER.after * 1000))
+      if (stopped) return
+      await play(animate(corner, CORNER.rest, { type: 'spring', stiffness: 240, damping: 15 }))
+      while (!stopped) {
+        await new Promise((r) => setTimeout(r, CORNER.every * 1000))
+        if (stopped) return
+        await play(
+          animate(corner, [CORNER.rest, CORNER.peek, CORNER.peek, CORNER.rest], {
+            duration: 1.0,
+            times: [0, 0.3, 0.42, 1],
+            ease: ['easeOut', 'linear', 'easeInOut'],
+          }),
+        )
+      }
+    })()
+    return () => {
+      stopped = true
+      current?.stop()
+    }
+  }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The body loses the creased-over corner (only while waiting: the tear sets its own clip).
+  useMotionValueEvent(corner, 'change', (c) => {
+    if (tear.current || !mainRef.current) return
+    mainRef.current.style.clipPath = c < 0.5 ? '' : toClipPath(cornerCut(c))
+  })
+
   // ---- Tear ----
   const toLocal = (clientX: number, clientY: number): Pt => {
     const r = anchorRef.current!.getBoundingClientRect()
@@ -578,6 +633,9 @@ export function FoilPack({
           <Sheen transform={sheen} />
         </div>
 
+        {/* The beckoning corner's folded-over flap. */}
+        <FoilCorner size={corner} />
+
         {/* Torn edge: a bright lip with a soft shadow under it. */}
         <svg
           ref={edgeRef}
@@ -786,5 +844,81 @@ function Card({
     >
       <TacticCard flipped={flipped} labelled={labelled} />
     </motion.button>
+  )
+}
+
+/** The pack box minus the creased-over corner (a triangle `s` px along each edge from R's corner). */
+function cornerCut(s: number): Pt[] {
+  // The crease runs from (R.x1 - s, R.y0) to (R.x1, R.y0 + s); extend it to the box's own edges.
+  const k = R.x1 - s - R.y0 // crease: x - y = k
+  return [
+    { x: 0, y: 0 },
+    { x: k, y: 0 },
+    { x: BOX_W, y: BOX_W - k },
+    { x: BOX_W, y: BOX_H },
+    { x: 0, y: BOX_H },
+  ]
+}
+
+/**
+ * The creased corner: the pack's top-right corner folded over along a diagonal towards the
+ * reader, showing the duller inside of the foil, with a bright crease, a faint second bend part
+ * way across (foil kinks, it doesn't curl), and the flap's soft shadow on the pack beneath.
+ */
+function FoilCorner({ size }: { size: MotionValue<number> }) {
+  const geo = (s: number) => {
+    const a = { x: R.x1 - s, y: R.y0 } // crease ends
+    const b = { x: R.x1, y: R.y0 + s }
+    const t = { x: R.x1 - s, y: R.y0 + s } // the corner's tip, folded over
+    return { a, b, t }
+  }
+  const flap = useTransform(size, (s: number) => {
+    if (s < 0.5) return ''
+    const { a, b, t } = geo(s)
+    const bow = s * 0.06 // the flap's free edges bow out a touch
+    return `M${a.x},${a.y} Q${a.x - bow},${(a.y + t.y) / 2} ${t.x},${t.y} Q${(b.x + t.x) / 2},${b.y + bow} ${b.x},${b.y} Z`
+  })
+  const shadow = useTransform(size, (s: number) => {
+    if (s < 0.5) return ''
+    const { a, b, t } = geo(s)
+    return `M${a.x},${a.y} L${t.x - s * 0.08},${t.y + s * 0.12} L${b.x},${b.y} Z`
+  })
+  const crease = useTransform(size, (s: number) => {
+    if (s < 0.5) return ''
+    const { a, b } = geo(s)
+    return `M${a.x},${a.y} L${b.x},${b.y}`
+  })
+  const kink = useTransform(size, (s: number) => {
+    if (s < 0.5) return ''
+    const { a, b, t } = geo(s)
+    const f = 0.55 // part way from the crease to the tip
+    return `M${a.x + (t.x - a.x) * f},${a.y + (t.y - a.y) * f} L${b.x + (t.x - b.x) * f},${b.y + (t.y - b.y) * f}`
+  })
+  const visible = useTransform(size, (s: number) => (s < 0.5 ? 'hidden' : 'visible'))
+  return (
+    <motion.svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 overflow-visible"
+      width={BOX_W}
+      height={BOX_H}
+      style={{ visibility: visible, transform: 'translateZ(0.6px)' }}
+    >
+      <defs>
+        <filter id="foil-corner-shadow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="2.2" />
+        </filter>
+        {/* Inside of the foil: duller silver, lit along the crease, darker towards the tip. */}
+        <linearGradient id="foil-corner-back" x1="1" y1="0" x2="0.2" y2="0.8">
+          <stop offset="0" stopColor="#dcdfe2" />
+          <stop offset="0.35" stopColor="#a6a9ad" />
+          <stop offset="0.7" stopColor="#c4c7ca" />
+          <stop offset="1" stopColor="#7c7f83" />
+        </linearGradient>
+      </defs>
+      <motion.path d={shadow} fill="rgba(0,0,0,0.5)" filter="url(#foil-corner-shadow)" />
+      <motion.path d={flap} fill="url(#foil-corner-back)" />
+      <motion.path d={kink} stroke="rgba(255,255,255,0.45)" strokeWidth={0.8} fill="none" />
+      <motion.path d={crease} stroke="rgba(255,255,255,0.9)" strokeWidth={1.1} strokeLinecap="round" fill="none" />
+    </motion.svg>
   )
 }
