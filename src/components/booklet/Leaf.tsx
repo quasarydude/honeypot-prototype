@@ -1,11 +1,11 @@
 import { animate, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import type { ReactNode } from 'react'
-import { PAGE_H, PAGE_W } from './settings.ts'
+import { PAGE_H, PAGE_W, SCENE } from './settings.ts'
 
 /**
  * One leaf of the booklet (a sheet with a front and a back), hinged at the spine.
  *
- * The "flimsy card stock" bend: the leaf is five strips hinged to each other, and each strip
+ * The "flimsy card stock" bend: the leaf is STRIPS strips hinged to each other, and each strip
  * runs on its own timing curve. Strips near the free edge turn early, strips near the spine
  * turn late, so a lifted page stays nearly flat at the spine and curls up towards its edge,
  * like paper peeled up by a finger at the edge. It then slaps down with a small wobble
@@ -13,7 +13,7 @@ import { PAGE_H, PAGE_W } from './settings.ts'
  * Everything is plain 3D transforms, so phones composite it without repainting.
  */
 
-const STRIPS = 5
+const STRIPS = SCENE.strips // 10 by default; ?strips=5 for the old build
 const STRIP_W = PAGE_W / STRIPS
 /**
  * Which way the sheet curls mid-turn.

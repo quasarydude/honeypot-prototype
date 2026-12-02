@@ -92,10 +92,21 @@ export function eraserTip(px = 128) {
   return c
 }
 
-/** The same stamps, as eraser stamps: full strength and 25% wider, so nothing is left behind. */
-export function asEraser(stamps: Stamp[]): Stamp[] {
-  return stamps.map((st) => ({ ...st, alpha: 1, size: st.size * 1.25 }))
+/** The same stamps, as eraser stamps: full strength, `grow`× their size. */
+export function asEraser(stamps: Stamp[], grow: number): Stamp[] {
+  return stamps.map((st) => ({ ...st, alpha: 1, size: st.size * grow }))
 }
+
+/**
+ * The rewind lifts the page off in two layers on the same path backwards:
+ *  - the leading edge is the textured marker tip itself (full strength, a touch wider), so
+ *    what you see retreating has the draw-on's grainy rim and dragged streaks;
+ *  - a solid eraser, a little smaller than the tip's core-plus-rim, follows `lag` stamps
+ *    (≈3 brush widths) behind, clearing the see-through streaks the textured tip leaves.
+ * Its edge sits inside the textured one, so the boundary you see stays grainy; what little
+ * speckle is left at the very outside is cleared when the rewind ends.
+ */
+export const REWIND = { edge: 1.1, clean: 0.85, lag: 25 }
 
 /**
  * Hand rhythm: when each stamp goes down, as a 0–1 fraction of the whole stroke. A wrist whips

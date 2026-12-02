@@ -1,7 +1,7 @@
 import { animate, usePresence } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { drawStamps, type Stamp } from './ask/brush.ts'
-import { DRAW, EASE_IN, EASE_OUT, ERASE, asEraser, eraserTip, loadTip, rhythm, scribbleStamps, stampsAt } from './scribble.ts'
+import { DRAW, EASE_IN, EASE_OUT, ERASE, REWIND, asEraser, eraserTip, loadTip, rhythm, scribbleStamps, stampsAt } from './scribble.ts'
 
 /**
  * Copy text onto a canvas glyph by glyph, exactly where the HTML elements marked `data-ink`
@@ -159,23 +159,32 @@ export function ScribbleLayer({
     return () => run.stop()
   }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Leave: the painting rewinds. A solid eraser runs the same path BACKWARDS (last pass first,
-  // bottom up), fast at first and slowing towards the top, so nothing is left behind.
+  // Leave: the painting rewinds along the same path BACKWARDS (last pass first, bottom up), fast
+  // at first and slowing towards the top: the textured tip leads (so the edge keeps its grain)
+  // and a solid eraser follows a little behind, so nothing is left behind (see REWIND).
   useEffect(() => {
     if (isPresent) return
     const p = paint.current
     if (!p) return void safeToRemove?.()
     p.mask.globalCompositeOperation = 'destination-out'
-    const backwards = asEraser([...p.stamps].reverse())
-    const eraser = eraserTip()
+    const reversed = [...p.stamps].reverse()
+    const edge = asEraser(reversed, REWIND.edge)
+    const clean = asEraser(reversed, REWIND.clean)
+    const solid = eraserTip()
     let done = 0
+    let cleaned = 0
     const run = animate(0, 1, {
       duration: ERASE,
       ease: EASE_OUT,
       onUpdate: (v) => {
         const upTo = stampsAt(p.backTimes, v)
-        drawStamps(p.mask, eraser, backwards, done, upTo, p.scale)
+        drawStamps(p.mask, p.tip, edge, done, upTo, p.scale)
         done = upTo
+        const behind = v >= 1 ? upTo : Math.max(0, upTo - REWIND.lag)
+        if (behind > cleaned) {
+          drawStamps(p.mask, solid, clean, cleaned, behind, p.scale)
+          cleaned = behind
+        }
         composite()
       },
       onComplete: () => {

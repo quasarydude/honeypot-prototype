@@ -35,6 +35,30 @@ export function Paper({ side, children }: { side: 'left' | 'right'; children?: R
   )
 }
 
+/**
+ * A strip of paper lying flat along the spine, under every page. The pages on the left and
+ * right meet edge to edge at the spine, and their anti-aliased edges let a hairline of the
+ * dark table show through between them; this fills that seam with paper instead.
+ * Place it at the spine (origin), below the lowest page.
+ */
+export function SpineGutter({ width = 6 }: { width?: number }) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute"
+      style={{
+        left: -width / 2,
+        top: -PAGE_H / 2,
+        width,
+        height: PAGE_H,
+        // The paper, darkened as the pages are where they curve into the spine.
+        backgroundImage: `linear-gradient(rgba(60,20,20,0.16), rgba(60,20,20,0.16)), url(${paper})`,
+        backgroundSize: `100% 100%, ${PAGE_W}px ${PAGE_H}px`,
+      }}
+    />
+  )
+}
+
 export function CoverFront() {
   return <img src={cover} alt="" draggable={false} className="block size-full select-none" style={{ width: PAGE_W, height: PAGE_H }} />
 }

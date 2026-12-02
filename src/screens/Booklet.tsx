@@ -15,7 +15,7 @@ import conversation from '../assets/booklet/conversation.png'
 import cover from '../assets/booklet/cover.webp'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
-import { CoverFront, CoverInside, FillerPage, Paper } from '../components/booklet/Pages.tsx'
+import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
@@ -136,7 +136,7 @@ const CTA = {
 }
 type LeafDef =
   | { kind: 'cover' }
-  | { kind: 'filler'; seed: number }
+  | { kind: 'filler'; mission: number }
   | { kind: 'mission'; index: number }
 
 export function Booklet({ onAccept }: { onAccept?: () => void }) {
@@ -208,7 +208,13 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const defs = useMemo<LeafDef[]>(
     () => [
       { kind: 'cover' },
-      ...Array.from({ length: SCENE.fillers }, (_, i) => ({ kind: 'filler' as const, seed: i * 2 + 1 })),
+      // The pages riffled past on the way in carry mission illustrations over lorem ipsum body
+      // copy (see RifflePage), cycling through the missions after the first, so the page just
+      // before you land never shows mission 1's illustration.
+      ...Array.from({ length: SCENE.fillers }, (_, i) => ({
+        kind: 'filler' as const,
+        mission: 1 + ((SCENE.fillers - 1 - i) % (MISSIONS.length - 1)),
+      })),
       ...MISSIONS.map((_, index) => ({ kind: 'mission' as const, index })),
     ],
     [],
@@ -217,6 +223,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const leaves = useLeafStates(leafCount)
   const firstMissionLeaf = 1 + SCENE.fillers
   const missionLeaf = (page: number) => leaves[firstMissionLeaf + page]
+  const gutterVisibility = useTransform(leaves[0].progress, (p) => (p > 0.5 ? 'visible' : 'hidden'))
   const baseVisibility = useTransform(leaves[leafCount - 1].progress, (p) => (p > 0 ? 'visible' : 'hidden'))
 
   useEffect(() => {
@@ -379,6 +386,12 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
           >
             <PageEdges thickness={(leafCount + 1) * LEAF_GAP} visibility={edgesVisibility} />
 
+            {/* Paper under the spine, so no hairline of table shows where the left and right
+                pages meet. Only once the cover is open (it would stick out past the closed book). */}
+            <motion.div className="absolute" style={{ left: 0, top: 0, visibility: gutterVisibility }}>
+              <SpineGutter />
+            </motion.div>
+
             {/* The tactic page: the base of the right-hand stack, revealed when Accept mission
                 turns the last mission page. Its line stays redacted here; the foil screen takes
                 over from this exact frame. Hidden until the leaf
@@ -413,7 +426,9 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                     def.kind === 'cover' ? (
                       <CoverFront />
                     ) : def.kind === 'filler' ? (
-                      <FillerPage seed={def.seed} side="right" />
+                      <Paper side="right">
+                        <RifflePage art={MISSIONS[def.mission].art} />
+                      </Paper>
                     ) : (
                       <Paper side="right">
                         <MissionPage
@@ -427,9 +442,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                   back={
                     def.kind === 'cover' ? (
                       <CoverInside />
-                    ) : def.kind === 'filler' ? (
-                      <FillerPage seed={def.seed + 1} side="left" />
                     ) : (
+                      // Mission pages are printed on one side only, so every page turned shows a plain back.
                       <Paper side="left" />
                     )
                   }
@@ -512,6 +526,31 @@ const trim = (line: number, lines: number) =>
   lines === 1 ? 'trim-cap' : line === 0 ? '[text-box:trim-start_cap_alphabetic]' : line === lines - 1 ? '[text-box:trim-end_cap_alphabetic]' : ''
 
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
+/**
+ * A page riffled past on the way in: a mission illustration over two paragraphs of body copy
+ * (placeholder lorem ipsum), printed plainly (no redaction). The copy is the mission pages'
+ * serif ("has taken a keen interest in you.") at half size: Prelom semibold 9px, 1.3 leading,
+ * half the tracking.
+ */
+const RIFFLE_COPY = [
+  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
+  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
+]
+function RifflePage({ art }: { art: string }) {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
+      <div className="flex w-[274px] flex-col items-center justify-center gap-[30px]" style={{ height: 566 }}>
+        <img src={art} alt="" draggable={false} className="h-[339px] w-[212px] shrink-0 object-cover select-none" />
+        <div className="flex w-[213px] flex-col gap-[9px] font-serif text-[9px] leading-[1.3] font-semibold tracking-[0.3px] text-commie-red">
+          {RIFFLE_COPY.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
   let order = 0
