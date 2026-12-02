@@ -63,7 +63,7 @@ export function Foil() {
   const { open: openMenu } = useMenu();
   const [turned, setTurned] = useState(false); // page turned to "Flip the card…"; card interactive
   const [packLanded, setPackLanded] = useState(false); // foil pack has dropped and settled
-  // Card showing its back: it's lifted to the centre and the page behind blurs out of focus.
+  // Card showing its back: it's lifted toward the camera and the page behind dims (no blur).
   const [focused, setFocused] = useState(false);
 
   // The instruction page, as a leaf that can turn over (progress 0 → 1).
@@ -138,7 +138,7 @@ export function Foil() {
 
   return (
     <motion.main
-      className="relative h-full w-full overflow-hidden bg-black-tape select-none"
+      className="relative h-full w-full overflow-clip bg-black-tape select-none"
       // The Ask screen's table is a touch darker (Figma #131212), so the round counter's
       // Black Tape circles read against it.
       animate={{ backgroundColor: stage === "tactic" ? "#1b1b1b" : "#131212" }}
@@ -222,23 +222,13 @@ export function Foil() {
         </motion.div>
       </motion.div>
 
-      {/* Focus: while the card shows its back, the page behind it blurs and dims. One layer that
-          blurs what's behind it (backdrop-filter, as iOS does for its own panels), faded in/out. */}
+      {/* Scrim: while the card shows its back, the page behind dims so the card stands out. */}
       <motion.div
         aria-hidden
         className="pointer-events-none absolute inset-0"
-        style={{
-          backdropFilter: "blur(14px)",
-          WebkitBackdropFilter: "blur(14px)",
-          background: "rgba(14, 10, 11, 0.38)",
-        }}
-        initial={{ opacity: 0, visibility: "hidden" }}
-        // Fully switched off once faded out, so the phone isn't blurring an invisible layer.
-        animate={
-          focused
-            ? { opacity: 1, visibility: "visible" }
-            : { opacity: 0, transitionEnd: { visibility: "hidden" } }
-        }
+        style={{ background: "rgba(14, 10, 11, 0.5)" }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: focused ? 1 : 0 }}
         transition={{ duration: 0.45, ease: "easeOut" }}
       />
 

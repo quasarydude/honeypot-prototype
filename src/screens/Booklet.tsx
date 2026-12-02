@@ -59,11 +59,13 @@ const FALL = 0.67 // seconds for the drop, bounce and settle
 const COVER_BEAT = 1.2 // seconds to read the cover before it opens
 
 // Swiping between mission pages.
+// Accept mission: the remaining pages turn over, a beat, then the foil pack falls (≈0.58s in all).
+const ACCEPT = { turn: 0.45, pause: 0.13 }
 const SWIPE = {
   distance: 280, // px of drag for a full page turn
   commit: 0.22, // fraction of `distance` (~60px) past which letting go turns the page
   flick: 450, // px/s: a quick flick turns the page even below the threshold
-  maxLift: 0.35, // how far a page follows the finger before you let go (keeps it in frame)
+  maxLift: 0.92, // how far a page follows the finger before you let go (nearly all the way over: free to play with)
   bend: 14, // floppiness of a swiped page
   turn: 0.42, // seconds to finish a committed turn
 }
@@ -348,13 +350,12 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const remaining = MISSIONS.map((_, i) => i).filter((i) => i >= active)
     await Promise.all(
       remaining.map((page, n) =>
-        new Promise((r) => setTimeout(r, n * 120)).then(() => turnLeaf(missionLeaf(page), 1, 0.8, SWIPE.bend)),
+        new Promise((r) => setTimeout(r, n * 120)).then(() => turnLeaf(missionLeaf(page), 1, ACCEPT.turn, SWIPE.bend)),
       ),
     )
-    // Let the landing wobble (almost) settle, then the foil screen takes over from this exact
-    // frame. 0.36s: the wobble's last fraction of a degree isn't visible, and waiting it out
-    // made the pause before the foil pack fell feel too long.
-    await new Promise((r) => setTimeout(r, 360))
+    // A brief beat for the landing wobble, then the foil screen takes over from this exact frame
+    // (halved, with the turn, so the foil pack falls sooner after the tap).
+    await new Promise((r) => setTimeout(r, ACCEPT.pause * 1000))
     onAccept?.()
   }
 

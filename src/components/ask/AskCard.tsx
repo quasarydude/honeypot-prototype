@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRoundResults, type RoundResult } from './rounds.ts'
 import askPaper from '../../assets/foil/ask-card.webp'
 import lips from '../../assets/foil/lips.svg'
@@ -172,7 +172,7 @@ export function RoundCounter({
   round = 1,
   instant = false,
   markDelay = 0,
-  onPaper = false,
+  overBook = false,
 }: {
   show: boolean
   away?: boolean
@@ -181,10 +181,16 @@ export function RoundCounter({
   instant?: boolean
   /** Seconds to wait before drawing a newly decided round's mark. */
   markDelay?: number
-  /** Sitting over the book's paper: upcoming rounds are Case File Beige discs, not Black Tape. */
-  onPaper?: boolean
+  /**
+   * Over the book: each upcoming round's disc turns Case File Beige while white paper is right
+   * underneath it (and stays Black Tape over the black cover or the table). Book faces mark
+   * themselves `data-face="paper" | "black"` and must be hit-testable.
+   */
+  overBook?: boolean
 }) {
   const results = useRoundResults()
+  const discs = useRef<(HTMLDivElement | null)[]>([])
+  const onPaper = usePaperUnder(discs, overBook)
   return (
     // `away`: stepped aside (faded) while the tactic card is raised and its intro text is up.
     <motion.div
@@ -201,11 +207,16 @@ export function RoundCounter({
           <motion.div
             key={n}
             className={`relative flex size-[40px] items-center justify-center rounded-full font-display text-[12px] text-commie-red ${
-              ring ? 'border-2 border-commie-red' : onPaper ? 'bg-case-file-beige' : 'bg-black-tape'
+              ring ? 'border-2 border-commie-red' : ''
             }`}
-            initial={instant ? false : { opacity: 0, scale: 0.4, y: -10 }}
-            animate={show ? { opacity: 1, scale: 1, y: 0 } : undefined}
+            ref={(el) => void (discs.current[i] = el)}
+            initial={instant ? { backgroundColor: ring ? TRANSPARENT : BLACK_TAPE } : { opacity: 0, scale: 0.4, y: -10, backgroundColor: ring ? TRANSPARENT : BLACK_TAPE }}
+            animate={{
+              ...(show ? { opacity: 1, scale: 1, y: 0 } : {}),
+              backgroundColor: ring ? TRANSPARENT : onPaper[i] ? CASE_FILE_BEIGE : BLACK_TAPE,
+            }}
             transition={{
+              backgroundColor: { duration: 0.18, ease: 'easeOut' },
               delay: i * 0.07,
               type: 'spring',
               stiffness: current ? 420 : 520,
@@ -220,6 +231,44 @@ export function RoundCounter({
       })}
     </motion.div>
   )
+}
+
+const BLACK_TAPE = '#1b1b1b'
+const CASE_FILE_BEIGE = '#f0e1d4'
+const TRANSPARENT = 'rgba(27, 27, 27, 0)'
+
+/**
+ * For each disc: is white paper right under its centre? Hit-tests the book beneath each frame
+ * (the discs themselves don't take pointer events), until the answer has held steady for a
+ * second (the book has finished opening).
+ */
+function usePaperUnder(discs: React.RefObject<(HTMLDivElement | null)[]>, enabled: boolean) {
+  const [paper, setPaper] = useState<boolean[]>([false, false, false, false, false])
+  useEffect(() => {
+    if (!enabled) return
+    let raf = 0
+    let last = ''
+    let steadySince = performance.now()
+    const check = (t: number) => {
+      const now = discs.current.map((el) => {
+        if (!el) return false
+        const r = el.getBoundingClientRect()
+        const hit = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        const face = hit.map((h) => h.closest('[data-face]')).find(Boolean)
+        return face?.getAttribute('data-face') === 'paper'
+      })
+      const key = now.join()
+      if (key !== last) {
+        last = key
+        steadySince = t
+        setPaper(now)
+      }
+      if (t - steadySince < 1000 || !now.every(Boolean)) raf = requestAnimationFrame(check)
+    }
+    raf = requestAnimationFrame(check)
+    return () => cancelAnimationFrame(raf)
+  }, [enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+  return paper
 }
 
 // Marks are drawn in a 56px box over the 40px circle (centre 28, 28), so they can run a little

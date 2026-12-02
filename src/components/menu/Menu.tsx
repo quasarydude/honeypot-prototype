@@ -13,7 +13,7 @@ import { ScribbleLayer } from '../ScribbleLayer.tsx'
  * background, glow, × and logo are one painted layer the marker reveals as it goes. Each item
  * appears redacted only as the marker passes its row (nothing shows ahead of it), then its bar
  * lifts. Closing rewinds the scribble, uncovering the screen.
- * Any screen's menu button opens it with `useMenu().open`.
+ * Any screen's menu button opens it with `useMenu().open`. Quit game restarts the experience.
  */
 
 const MenuContext = createContext({ open: () => {} })
@@ -55,6 +55,11 @@ function drawGlow(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
 
 export function Menu({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   return <AnimatePresence>{isOpen && <MenuPanel key="menu" onClose={onClose} />}</AnimatePresence>
+}
+
+/** Quit game: start the whole experience again from the splash (fresh rounds and all). */
+function quitGame() {
+  location.replace(location.pathname + location.search)
 }
 
 function MenuPanel({ onClose }: { onClose: () => void }) {
@@ -141,7 +146,12 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
               // Shows (redacted) once the marker has passed it.
               style={{ visibility: i < passed ? 'visible' : 'hidden' }}
             >
-              <motion.button type="button" whileTap={{ scale: 0.95 }} className="block w-full cursor-pointer uppercase">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                className="block w-full cursor-pointer uppercase"
+                onClick={item === 'Quit game' ? quitGame : undefined}
+              >
                 <Redact as="span" className="trim-cap block leading-none" start={i < passed} delay={UNREDACT} ignoreView>
                   {item}
                 </Redact>

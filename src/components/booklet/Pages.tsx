@@ -15,6 +15,7 @@ export function Paper({ side, children }: { side: 'left' | 'right'; children?: R
   const r = side === 'right' ? `0 ${RADIUS}px ${RADIUS}px 0` : `${RADIUS}px 0 0 ${RADIUS}px`
   return (
     <div
+      data-face="paper"
       className="relative size-full overflow-hidden"
       style={{
         width: PAGE_W,

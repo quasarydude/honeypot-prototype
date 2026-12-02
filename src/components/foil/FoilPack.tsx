@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import packImg from '../../assets/foil/pack.webp'
 import crinkleImg from '../../assets/foil/crinkle.webp'
 import swipeToTear from '../../assets/foil/swipe-to-tear.svg'
-import { CARD_H, CARD_W, TacticCard } from './TacticCard.tsx'
+import { CARD_H, CARD_SHAPE, CARD_W, TacticCard } from './TacticCard.tsx'
 import {
   add,
   area,
@@ -764,7 +764,16 @@ function TearHint({ visible }: { visible: boolean }) {
  */
 const IN_PACK_SCALE = 0.72
 const CARD_REST_Y = -29
-const CARD_LIFT = 1.06
+const CARD_LIFT = 1.1 // flipped: lifted up toward the camera (as wide as the screen allows)
+// The card's shadow lies on the page (it isn't carried up with the card): lit from the top left,
+// it's a tight contact shadow while the card lies on the page, and slides off, spreads, softens
+// and fades as the card lifts toward the camera. `lift`: 0 on the page … 1 flipped up close.
+const CARD_SHADOW = {
+  ink: 'rgb(38, 22, 14)', // warm dark: it falls on cream paper
+  contact: { x: 1.5, y: 4, blur: 5, opacity: 0.5 },
+  ambient: { x: 4, y: 12, blur: 16, opacity: 0.32 },
+  lifted: { x: 26, y: 50, blur: 26, opacity: 0.42 }, // the ambient layer, card up close
+}
 /** Where "I'm ready" tucks the card: offset from the screen's bottom centre, and its turn. */
 // x: Figma has +17, but the 2° turn already pushes the visible top strip ~7px right of the
 // card's centre, so it read off-centre. -7 puts what you see on the screen's centre (user, 2026-11-25).
@@ -801,7 +810,65 @@ function Card({
   // Tucked away it can be tapped (once at rest) to bring it back up; otherwise tap flips it.
   // Tucked away: a tap brings it back up. Raised (or before it's tucked): a tap flips it.
   const tappable = stowed ? labelled : out && !locked
+  // Where the card sits (and its shadow under it, at page scale while it's lifted up close).
+  const place = !out
+    ? { scale: IN_PACK_SCALE, rotate: 0, x: 0, y: 0 }
+    : stow
+      ? { scale: 1, rotate: STOW.turn - ROTATION, x: stow.x, y: stow.y }
+      : focus
+        ? { scale: CARD_LIFT, rotate: -ROTATION, x: focus.x, y: focus.y }
+        : { scale: 1, rotate: -ROTATION, x: 0, y: CARD_REST_Y }
+  // Eases into place with no overshoot (no bounce past its resting size).
+  const transition =
+    out && !grown
+      ? { duration: 0.85, ease: [0.65, 0, 0.25, 1] as const } // out of the pack: eases in, glides to size
+      : !stow
+        ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const }
+        : labelled
+          ? { duration: 0.6, ease: [0.4, 0, 0.2, 1] as const } // up over the Ask card / back down
+          : { duration: 0.75, ease: [0.6, 0, 0.2, 1] as const } // the first tuck away
+  const lift = useMotionValue(0)
+  const target = focus ? 1 : stow && raised ? 0.35 : 0
+  useEffect(() => {
+    const run = animate(lift, target, transition)
+    return () => run.stop()
+  }, [target]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The flip, so the shadow narrows as the card turns edge-on and widens again.
+  const turn = useMotionValue(0)
+  const edgeOn = useTransform(turn, (r: number) => Math.max(0.04, Math.abs(Math.cos((r * Math.PI) / 180))))
+  const { contact, ambient, lifted } = CARD_SHADOW
+  const mix = (a: number, b: number) => (k: number) => a + (b - a) * k
+  const ambientX = useTransform(lift, mix(ambient.x, lifted.x))
+  const ambientY = useTransform(lift, mix(ambient.y, lifted.y))
+  const ambientBlur = useTransform(lift, (k: number) => `blur(${mix(ambient.blur, lifted.blur)(k)}px)`)
+  const ambientOpacity = useTransform(lift, mix(ambient.opacity, lifted.opacity))
+  const contactOpacity = useTransform(lift, (k: number) => contact.opacity * Math.max(0, 1 - k * 4))
+  const box = { left: (BOX_W - CARD_W) / 2, top: (BOX_H - CARD_H) / 2, width: CARD_W, height: CARD_H }
   return (
+    <>
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute"
+      style={box}
+      initial={false}
+      animate={{ ...place, scale: focus ? 1 : place.scale }}
+      transition={transition}
+    >
+      <motion.div className="absolute inset-0" style={{ scaleX: edgeOn }}>
+        <motion.div
+          className="absolute inset-0"
+          style={{ x: ambientX, y: ambientY, filter: ambientBlur, opacity: ambientOpacity }}
+        >
+          <CardSilhouette />
+        </motion.div>
+        <motion.div
+          className="absolute inset-0"
+          style={{ x: contact.x, y: contact.y, filter: `blur(${contact.blur}px)`, opacity: contactOpacity }}
+        >
+          <CardSilhouette />
+        </motion.div>
+      </motion.div>
+    </motion.div>
     <motion.button
       ref={cardRef}
       onAnimationComplete={() => {
@@ -812,39 +879,23 @@ function Card({
       aria-label={stowed && !raised ? 'Show your tactic' : flipped ? 'Show the front of the card' : 'Flip the card'}
       disabled={!tappable}
       className={`absolute ${tappable ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`}
-      style={{
-        left: (BOX_W - CARD_W) / 2,
-        top: (BOX_H - CARD_H) / 2,
-        width: CARD_W,
-        height: CARD_H,
-        perspective: 1100,
-      }}
+      style={{ ...box, perspective: 1100 }}
       initial={false}
-      animate={
-        !out
-          ? { scale: IN_PACK_SCALE, rotate: 0, x: 0, y: 0 }
-          : stow
-            ? { scale: 1, rotate: STOW.turn - ROTATION, x: stow.x, y: stow.y }
-            : focus
-            ? { scale: CARD_LIFT, rotate: -ROTATION, x: focus.x, y: focus.y }
-            : { scale: 1, rotate: -ROTATION, x: 0, y: CARD_REST_Y }
-      }
-      // Eases into place with no overshoot (no bounce past its resting size).
-      transition={
-        out && !grown
-          ? { duration: 0.85, ease: [0.65, 0, 0.25, 1] } // out of the pack: eases in, glides to size
-          : !stow
-          ? { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-          : labelled
-            ? { duration: 0.6, ease: [0.4, 0, 0.2, 1] } // up over the Ask card / back down
-            : { duration: 0.75, ease: [0.6, 0, 0.2, 1] } // the first tuck away
-      }
+      animate={place}
+      transition={transition}
       whileTap={tappable ? { scale: 0.98 } : undefined}
       onClick={tappable ? (stowed && !raised ? onRaise : onFlip) : undefined}
     >
-      <TacticCard flipped={flipped} labelled={labelled} />
+      <TacticCard flipped={flipped} labelled={labelled} turn={turn} shadow={false} />
     </motion.button>
+    </>
   )
+}
+
+/** The card's exact outline (from its art), in shadow ink. Blur goes on a parent: a filter on the masked element itself would be cut off by the mask. */
+function CardSilhouette() {
+  const mask = `url(${CARD_SHAPE}) center / contain no-repeat`
+  return <div className="absolute inset-0" style={{ background: CARD_SHADOW.ink, mask, WebkitMask: mask }} />
 }
 
 /** The pack box minus the creased-over corner (a triangle `s` px along each edge from R's corner). */

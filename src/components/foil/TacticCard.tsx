@@ -1,4 +1,5 @@
-import { motion } from 'motion/react'
+import { animate, motion, useMotionValue, type MotionValue } from 'motion/react'
+import { useEffect } from 'react'
 import cardFront from '../../assets/foil/card-front.webp'
 import cardBack from '../../assets/foil/card-back.webp'
 import cardBackMask from '../../assets/foil/card-back-mask.webp'
@@ -28,26 +29,44 @@ const SHADOW = 'drop-shadow(0 22px 18px rgba(0, 0, 0, 0.5))'
 /** Paper colour of the back art near its edges: fills slivers where the art is smaller. */
 const BACK_PAPER = '#f5eee4'
 
-/** `labelled`: the front gains a "Your tactic:" tag above the title (as on the Ask screen). */
-export function TacticCard({ flipped, labelled = false }: { flipped: boolean; labelled?: boolean }) {
+/** The card's outline (its front art), for a shadow cast separately on the table. */
+export const CARD_SHAPE = cardFront
+
+/**
+ * `labelled`: the front gains a "Your tactic:" tag above the title (as on the Ask screen).
+ * `turn`: the flip's rotateY (0 → 180), for a caller that casts the card's shadow itself (then
+ * pass `shadow={false}`: the faces' own drop-shadow would be carried up with the card).
+ */
+export function TacticCard({
+  flipped,
+  labelled = false,
+  turn,
+  shadow = true,
+}: {
+  flipped: boolean
+  labelled?: boolean
+  turn?: MotionValue<number>
+  shadow?: boolean
+}) {
+  const own = useMotionValue(flipped ? 180 : 0)
+  const rotateY = turn ?? own
+  useEffect(() => {
+    const run = animate(rotateY, flipped ? 180 : 0, { duration: 0.7, ease: [0.4, 0, 0.2, 1] })
+    return () => run.stop()
+  }, [flipped, rotateY])
   return (
-    <motion.div
-      className="relative size-full"
-      style={{ transformStyle: 'preserve-3d' }}
-      animate={{ rotateY: flipped ? 180 : 0 }}
-      transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
-    >
-      <Face>
+    <motion.div className="relative size-full" style={{ transformStyle: 'preserve-3d', rotateY }}>
+      <Face shadow={shadow}>
         <Front labelled={labelled} />
       </Face>
-      <Face back>
+      <Face back shadow={shadow}>
         <Back />
       </Face>
     </motion.div>
   )
 }
 
-function Face({ back = false, children }: { back?: boolean; children: React.ReactNode }) {
+function Face({ back = false, shadow, children }: { back?: boolean; shadow: boolean; children: React.ReactNode }) {
   return (
     <div
       className="absolute inset-0"
@@ -55,7 +74,7 @@ function Face({ back = false, children }: { back?: boolean; children: React.Reac
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: back ? 'rotateY(180deg)' : undefined,
-        filter: SHADOW,
+        filter: shadow ? SHADOW : undefined,
       }}
     >
       {children}
