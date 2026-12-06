@@ -81,6 +81,9 @@ const SWIPE = {
 type Line = { style: 'serif' | 'display'; text: string; size?: 18 | 24 }
 type Mission = {
   art: string
+  /** The art's box width (339 tall). Default 212, which crops a 3:4 illustration's sides; art
+   *  drawn edge to edge takes 254, its full width at that height. */
+  artWidth?: number
   layout: 'spread' | 'centred'
   width: number // copy column width
   tracking: number
@@ -94,6 +97,7 @@ const display = (text: string): Line => ({ style: 'display', text })
 const MISSIONS: Mission[] = [
   {
     art: operative,
+    artWidth: 254, // the wrist runs to the edge: shown whole
     layout: 'spread',
     width: 213,
     tracking: 0.6,
@@ -101,6 +105,7 @@ const MISSIONS: Mission[] = [
   },
   {
     art: charm,
+    artWidth: 254, // the two hands run edge to edge: shown whole
     layout: 'centred',
     width: 274,
     tracking: 0.48,
@@ -427,7 +432,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                       <CoverFront />
                     ) : def.kind === 'filler' ? (
                       <Paper side="right">
-                        <RifflePage art={MISSIONS[def.mission].art} />
+                        <RifflePage art={MISSIONS[def.mission].art} artWidth={MISSIONS[def.mission].artWidth} />
                       </Paper>
                     ) : (
                       <Paper side="right">
@@ -536,11 +541,11 @@ const RIFFLE_COPY = [
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
   'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
 ]
-function RifflePage({ art }: { art: string }) {
+function RifflePage({ art, artWidth = 212 }: { art: string; artWidth?: number }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
       <div className="flex w-[274px] flex-col items-center justify-center gap-[30px]" style={{ height: 566 }}>
-        <img src={art} alt="" draggable={false} className="h-[339px] w-[212px] shrink-0 object-cover select-none" />
+        <img src={art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: artWidth }} />
         <div className="flex w-[213px] flex-col gap-[9px] font-serif text-[9px] leading-[1.3] font-semibold tracking-[0.3px] text-commie-red">
           {RIFFLE_COPY.map((text) => (
             <p key={text}>{text}</p>
@@ -562,7 +567,7 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
         style={{ height: spread ? 514 : 566 }}
       >
         {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
-        <img src={mission.art} alt="" draggable={false} className="h-[339px] w-[212px] shrink-0 object-cover select-none" />
+        <img src={mission.art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: mission.artWidth ?? 212 }} />
         <div className="flex flex-col items-center gap-[30px] text-center text-commie-red">
           <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap, letterSpacing: mission.tracking }}>
             {mission.groups.map((group, g) => (
