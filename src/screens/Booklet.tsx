@@ -19,7 +19,7 @@ import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/bookl
 import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
-import { FoxIcon, MenuIcon } from '../components/Icons.tsx'
+import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
 import { TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
 import { requestMotionAccess } from '../components/foil/motionAccess.ts'
@@ -521,7 +521,6 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
           onClick={accept}
         >
           <span className="cta-label trim-cap leading-none">Accept mission</span>
-          <FoxIcon />
         </motion.button>
       </motion.div>
       </div>
