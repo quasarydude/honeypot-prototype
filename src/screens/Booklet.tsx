@@ -75,8 +75,10 @@ const SWIPE = {
  *   Page 1: "Player 1 Accept (One)" (1121:9163): illustration at the top, copy at the foot.
  *   Page 2: "Player 1 Accept (Two)" (1135:9538): illustration and copy together, centred.
  *   Page 3: "Player 1 Accept (Three)" (1135:9578): as page 2.
- * Copy comes in groups (stacked tight, `gap` px between groups). `display` lines are TAY
- * Dreamboat 24 (the big words), `serif` lines Prelom SemiBold at `size`.
+ * Copy comes in groups. `display` lines are TAY Dreamboat 24 (the big words), `serif` lines
+ * Prelom SemiBold at `size`. Every line is trimmed to its capitals and baseline, and the lines
+ * are LINE_GAP apart (baseline to the next line's capitals), so the spacing is the same whichever
+ * fonts meet: the two faces' different ascent and descent no longer show as uneven leading.
  */
 type Line = { style: 'serif' | 'display'; text: string; size?: 18 | 24 }
 type Mission = {
@@ -92,6 +94,8 @@ type Mission = {
 }
 // How far below the page's centre the content sits (Figma: its centre is ~7px below the page's).
 const COPY_DROP = 7
+// Px from one line's baseline to the top of the next line's capitals, in every mission's copy.
+const LINE_GAP = 12
 const serif = (text: string, size: 18 | 24 = 18): Line => ({ style: 'serif', text, size })
 const display = (text: string): Line => ({ style: 'display', text })
 const MISSIONS: Mission[] = [
@@ -109,7 +113,6 @@ const MISSIONS: Mission[] = [
     layout: 'centred',
     width: 274,
     tracking: 0.48,
-    gap: 16,
     groups: [
       [display('CHARM,'), display('MANIPULATE,'), display('OUTMANEUVER')], // Figma has the typo "OUTMANUEVER"
       [serif('them.', 24)],
@@ -117,6 +120,7 @@ const MISSIONS: Mission[] = [
   },
   {
     art: conversation,
+    artWidth: 254, // the grid runs nearly edge to edge: shown whole
     layout: 'centred',
     width: 310,
     tracking: 0.6,
@@ -526,10 +530,6 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 }
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
-/** Each copy group is trimmed to its capitals (as in Figma): the top of its first line, the foot of its last. */
-const trim = (line: number, lines: number) =>
-  lines === 1 ? 'trim-cap' : line === 0 ? '[text-box:trim-start_cap_alphabetic]' : line === lines - 1 ? '[text-box:trim-end_cap_alphabetic]' : ''
-
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 /**
  * A page riffled past on the way in: a mission illustration over two paragraphs of body copy
@@ -569,14 +569,14 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
         {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
         <img src={mission.art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: mission.artWidth ?? 212 }} />
         <div className="flex flex-col items-center gap-[30px] text-center text-commie-red">
-          <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap, letterSpacing: mission.tracking }}>
+          <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap ?? LINE_GAP, letterSpacing: mission.tracking }}>
             {mission.groups.map((group, g) => (
-              <div key={g} className="flex flex-col items-center">
+              <div key={g} className="flex flex-col items-center" style={{ gap: LINE_GAP }}>
                 {group.map((line, l) => (
                   <Redact
                     key={l}
                     as="p"
-                    className={`${trim(l, group.length)} ${
+                    className={`trim-cap ${
                       line.style === 'display'
                         ? 'font-dreamboat text-[24px] leading-[1.3]'
                         : `font-serif leading-[1.3] font-semibold ${line.size === 24 ? 'text-[24px]' : 'text-[18px]'}`
