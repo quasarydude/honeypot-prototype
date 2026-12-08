@@ -105,7 +105,7 @@ function Front({ labelled }: { labelled: boolean }) {
             <p>CHARMER.</p>
           </div>
         </div>
-        <div className="flex w-full flex-col gap-[10px] leading-none">
+        <div className="flex w-full flex-col gap-[16px] leading-none">
           <p className="trim-cap font-serif text-[14px] font-medium">INSTRUCTIONS,</p>
           <p className="trim-cap font-serif text-[26px] font-bold">
             Make them feel like they’re the only person in the room.

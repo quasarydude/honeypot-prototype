@@ -2,7 +2,8 @@ import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRoundResults, type RoundResult } from './rounds.ts'
 import askPaper from '../../assets/foil/ask-card.webp'
-import lips from '../../assets/foil/lips.svg'
+import conversation from '../../assets/booklet/conversation.png'
+import { Redact } from '../Redact.tsx'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -17,6 +18,7 @@ import lips from '../../assets/foil/lips.svg'
 
 const W = 354
 const H = 480
+const TACTIC_PEEK = 95 // px of the tucked tactic card showing at the bottom (half its 480, less STOW.below in FoilPack)
 const DEAL = 0.9 // s: from off screen to rest
 const FROM = { x: 560, y: -300, spin: 32 } // off screen, top right (screen is 402 wide)
 const FRICTION = [0.12, 0.8, 0.22, 1] as const // fast off the hand, a long glide to a stop
@@ -113,19 +115,19 @@ export function AskCard({
           style={{ filter: SHADOW }}
         />
         <div className="relative flex w-[250px] flex-1 flex-col items-center justify-between">
-          <div className="flex flex-col items-center gap-[24px] p-[7px]">
-            <img src={lips} alt="" draggable={false} className="h-[44px] w-[80.5px] select-none" />
-            <p className="trim-cap text-center font-serif text-[16px] leading-[1.3] font-semibold">
-              Slip this into
-              <br />
-              the conversation
+          {/* The conversation illustration. The drawing sits halfway between the card's top edge and
+              the eyebrow. (The file is blank for 14px above the drawing at this size, hence the
+              negative margin.) */}
+          <img src={conversation} alt="" draggable={false} className="-mt-[14.5px] h-[162px] w-[121.5px] shrink-0 select-none" />
+          {/* Eyebrow and question, styled and spaced as the tactic card's "INSTRUCTIONS,". */}
+          <div className="flex w-[250px] flex-col gap-[16px] leading-none">
+            <p className="trim-cap font-serif text-[14px] font-medium">INTERROGATE</p>
+            {/* Hanging punctuation: the first line is pulled back by the opening quote's width
+                (0.52em in Prelom Bold), so the quote sits in the margin and the words align. */}
+            <p className="trim-cap -indent-[0.52em] font-serif text-[28px] font-bold">
+              “What’s your <span className="whitespace-nowrap">go–to</span> move when you want attention?”
             </p>
           </div>
-          {/* Hanging punctuation: the first line is pulled back by the opening quote's width
-              (0.52em in Prelom Bold), so the quote sits in the margin and the words align. */}
-          <p className="trim-cap w-[250px] -indent-[0.52em] font-serif text-[28px] leading-none font-bold">
-            “What’s your <span className="whitespace-nowrap">go–to</span> move when you want attention?”
-          </p>
         </div>
         <motion.button
           type="button"
@@ -141,6 +143,29 @@ export function AskCard({
         </motion.button>
       </motion.div>
     </div>
+  )
+}
+
+/**
+ * "Slip this question into the conversation. Don’t forget your tactic.": 12px, 240px wide
+ * so it breaks into its two most even lines. On the table, midway between the Ask card and the
+ * tactic card tucked in at the bottom. Un-redacts once the Ask card has landed (`show`), and
+ * fades out while the tactic card is raised or once the Ask card is swept off (`away`).
+ */
+export function AskInstruction({ show, away }: { show: boolean; away: boolean }) {
+  if (!show) return null
+  return (
+    <motion.div
+      className="pointer-events-none absolute inset-x-0 flex items-center justify-center px-4 text-case-file-beige"
+      style={{ top: `calc(50% + ${H / 2}px)`, bottom: TACTIC_PEEK }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: away ? 0 : 1 }}
+      transition={{ duration: 0.25 }}
+    >
+      <Redact as="p" className="trim-cap w-[240px] text-center font-serif text-[12px] leading-[1.3] font-semibold" delay={0.3} ignoreView>
+        Slip this question into the conversation. Don’t forget your tactic.
+      </Redact>
+    </motion.div>
   )
 }
 

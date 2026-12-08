@@ -11,8 +11,10 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import operative from '../assets/booklet/operative.png'
 import charm from '../assets/booklet/charm.png'
+import cheers from '../assets/booklet/cheers.png'
 import conversation from '../assets/booklet/conversation.png'
 import cover from '../assets/booklet/cover.webp'
+import lipstick from '../assets/foil/lipstick.png'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
@@ -143,9 +145,12 @@ const CTA = {
     boxShadow: '0 8px 24px -6px rgba(215,12,62,0.55)',
   },
 }
+// The riffled pages' illustrations, in the order they go by. Not mission 1's: that's the page you
+// land on straight after.
+const RIFFLE_ART = [lipstick, cheers, conversation]
 type LeafDef =
   | { kind: 'cover' }
-  | { kind: 'filler'; mission: number }
+  | { kind: 'filler'; art: string }
   | { kind: 'mission'; index: number }
 
 export function Booklet({ onAccept }: { onAccept?: () => void }) {
@@ -217,12 +222,10 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const defs = useMemo<LeafDef[]>(
     () => [
       { kind: 'cover' },
-      // The pages riffled past on the way in carry mission illustrations over lorem ipsum body
-      // copy (see RifflePage), cycling through the missions after the first, so the page just
-      // before you land never shows mission 1's illustration.
+      // The pages riffled past on the way in: an illustration over lorem ipsum (see RifflePage).
       ...Array.from({ length: SCENE.fillers }, (_, i) => ({
         kind: 'filler' as const,
-        mission: 1 + ((SCENE.fillers - 1 - i) % (MISSIONS.length - 1)),
+        art: RIFFLE_ART[i % RIFFLE_ART.length],
       })),
       ...MISSIONS.map((_, index) => ({ kind: 'mission' as const, index })),
     ],
@@ -240,7 +243,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000))
 
     const run = async () => {
-      await Promise.all([document.fonts.ready, decode(cover), decode(paper), ...MISSIONS.map((m) => decode(m.art))])
+      await Promise.all([document.fonts.ready, decode(cover), decode(paper), decode(lipstick), decode(cheers), ...MISSIONS.map((m) => decode(m.art))])
       if (cancelled) return
 
       // 1. Falls straight down from above, slightly askew; one edge hits the desk first,
@@ -437,7 +440,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                       <CoverFront />
                     ) : def.kind === 'filler' ? (
                       <Paper side="right">
-                        <RifflePage art={MISSIONS[def.mission].art} artWidth={MISSIONS[def.mission].artWidth} />
+                        <RifflePage art={def.art} />
                       </Paper>
                     ) : (
                       <Paper side="right">
@@ -532,7 +535,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 /**
- * A page riffled past on the way in: a mission illustration over two paragraphs of body copy
+ * A page riffled past on the way in: an illustration over two paragraphs of body copy
  * (placeholder lorem ipsum), printed plainly (no redaction). The copy is the mission pages'
  * serif ("has taken a keen interest in you.") at half size: Prelom semibold 9px, 1.3 leading,
  * half the tracking.
@@ -541,11 +544,11 @@ const RIFFLE_COPY = [
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
   'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
 ]
-function RifflePage({ art, artWidth = 212 }: { art: string; artWidth?: number }) {
+function RifflePage({ art }: { art: string }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
       <div className="flex w-[274px] flex-col items-center justify-center gap-[30px]" style={{ height: 566 }}>
-        <img src={art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: artWidth }} />
+        <img src={art} alt="" draggable={false} className="h-[339px] w-[254px] shrink-0 select-none" />
         <div className="flex w-[213px] flex-col gap-[9px] font-serif text-[9px] leading-[1.3] font-semibold tracking-[0.3px] text-commie-red">
           {RIFFLE_COPY.map((text) => (
             <p key={text}>{text}</p>

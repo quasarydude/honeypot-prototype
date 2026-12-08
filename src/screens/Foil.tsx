@@ -18,7 +18,7 @@ import {
   TACTIC_INSTRUCTION,
   TacticHeading,
 } from "../components/foil/TacticPage.tsx";
-import { AskCard, RoundCounter } from "../components/ask/AskCard.tsx";
+import { AskCard, AskInstruction, RoundCounter } from "../components/ask/AskCard.tsx";
 import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
 
 /**
@@ -275,6 +275,7 @@ export function Foil() {
         onComplete={() => (location.hash = "assess")}
         onSweep={() => setLeaving(true)}
       />
+      <AskInstruction show={landed} away={raised || leaving} />
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
       <RoundCounter show={landed} away={raised} round={1} />

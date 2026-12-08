@@ -27,6 +27,12 @@ const CURVE = 1 / 22
 const SHADE = 0.22
 /** Darkest the shadow a turning page casts on the page beneath (0–1). */
 const CAST = 0.8
+/** Share of the cast shadow tucked under the sheet (solid), before it spills past the edge (0–1). */
+const TUCK = 0.3
+
+// Solid under the sheet, then darkest at its edge and fading out beyond it.
+const spillAt = (t: number) => `${(TUCK + (1 - TUCK) * t) * 100}%`
+const CAST_GRADIENT = `linear-gradient(to right, rgba(0,0,0,0.7) ${spillAt(0)}, rgba(0,0,0,0.32) ${spillAt(0.3)}, rgba(0,0,0,0.1) ${spillAt(0.65)}, rgba(0,0,0,0) 100%)`
 
 /** A leaf's motion: how far it has turned (0 right → 1 left) and its landing wobble. */
 export type LeafState = { progress: MotionValue<number>; flop: MotionValue<number> }
@@ -115,8 +121,18 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
     as.reduce((x, a) => x + STRIP_W * Math.cos((a * Math.PI) / 180), 0),
   )
   const liftAmount = useTransform(progress, (p) => Math.sin(Math.PI * Math.min(1, Math.max(0, p))))
-  // Spill width as a fraction of the page: from a thin contact line to ~45% of the page.
-  const castScale = useTransform([footprint, liftAmount], ([x, l]: number[]) => Math.sign(x || 1) * (0.05 + 0.5 * l))
+  // The spill runs from a thin contact line to ~55% of the page. The shadow also starts some way
+  // in under the sheet: perspective draws the raised edge nearer the spine than the point
+  // straight below it, so a shadow starting at that point leaves a bright sliver of page between
+  // the two. It never starts beyond the spine, where it would show on the facing page.
+  const castStart = useTransform([footprint, liftAmount], ([x, l]: number[]) => {
+    const tuck = (PAGE_W * (0.05 + 0.5 * l) * TUCK) / (1 - TUCK)
+    return Math.sign(x || 1) * Math.max(0, Math.abs(x) - tuck)
+  })
+  const castScale = useTransform([footprint, liftAmount, castStart], ([x, l, start]: number[]) => {
+    const side = Math.sign(x || 1)
+    return (x + side * PAGE_W * (0.05 + 0.5 * l) - start) / PAGE_W
+  })
   // Fades out as the sheet passes upright (an upright page casts almost nothing on either
   // side), so the shadow never jumps from one page to the other at full strength.
   const castOpacity = useTransform([liftAmount, footprint], ([l, x]: number[]) => {
@@ -141,12 +157,12 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
           width: PAGE_W,
           height: PAGE_H,
           originX: 0,
-          x: footprint,
+          x: castStart,
           scaleX: castScale,
           z: castZ,
           opacity: castOpacity,
           visibility,
-          background: 'linear-gradient(to right, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.32) 30%, rgba(0,0,0,0.1) 65%, rgba(0,0,0,0) 100%)',
+          background: CAST_GRADIENT,
         }}
       />
       <motion.div
