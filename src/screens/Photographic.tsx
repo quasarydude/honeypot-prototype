@@ -1,5 +1,6 @@
 import { motion, type Variants } from 'motion/react'
 import introBackground from '../assets/intro-background.jpg'
+import { Grain } from '../components/Grain.tsx'
 import { Wordmark } from '../components/Wordmark.tsx'
 import { Redact } from '../components/Redact.tsx'
 import { PillButton } from '../components/PillButton.tsx'
@@ -40,8 +41,9 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
   const { open: openMenu } = useMenu()
   return (
     <main className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden bg-black-tape pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
-      {/* Background (1205:2388). Blur and grain are baked into the image. Shown from the first
-          frame (no fade); it settles with a slight push-in, then stays still. */}
+      {/* Background (1205:2388). The blur is baked into the image. Shown from the first frame
+          (no fade); it settles from slightly enlarged, then stays still. Its grain is a separate
+          layer that never moves or scales (see Grain). */}
       <motion.img
         src={introBackground}
         alt=""
@@ -53,6 +55,7 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
         animate={play ? { scale: 1 } : undefined}
         transition={{ duration: 2.6, ease }}
       />
+      <Grain />
 
       {/* Menu (129:235) */}
       <motion.nav

@@ -21,7 +21,7 @@ import { Redact } from '../components/Redact.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
-import { TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
+import { PackMarker, TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
 import { requestMotionAccess } from '../components/foil/motionAccess.ts'
 
 /**
@@ -120,7 +120,7 @@ const MISSIONS: Mission[] = [
   },
   {
     art: conversation,
-    artWidth: 254, // the grid runs nearly edge to edge: shown whole
+    artWidth: 254, // the drawing runs edge to edge: shown whole
     layout: 'centred',
     width: 310,
     tracking: 0.6,
@@ -414,6 +414,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                     {TACTIC_INSTRUCTION}
                   </Redact>
                 </TacticHeading>
+                <PackMarker />
               </Paper>
             </motion.div>
 
