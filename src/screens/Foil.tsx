@@ -11,6 +11,7 @@ import { CoverFront, Paper, SpineGutter } from "../components/booklet/Pages.tsx"
 import { Leaf } from "../components/booklet/Leaf.tsx";
 import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W } from "../components/booklet/settings.ts";
 import { FoilPack } from "../components/foil/FoilPack.tsx";
+import { PutAwayButton, RaisedTacticIntro } from "../components/foil/TacticRaise.tsx";
 import { MenuIcon } from "../components/Icons.tsx";
 import { useMenu } from "../components/menu/Menu.tsx";
 import { Redact } from "../components/Redact.tsx";
@@ -309,48 +310,11 @@ export function Foil() {
         Hold tight, we’re just waiting for your rival to complete an action.
       </AskInstruction>
 
-      <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
+      <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" eyebrow="Question time" />}</AnimatePresence>
       <RoundStatus show={landed && !raised} round={1} />
 
-      {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred),
-          set as the Ask screen's "Slip this question…" (13px, centred, 260px wide), plain
-          text (user, 2026-11-25); fades away when the card goes back down. */}
-      <AnimatePresence>
-        {raised && (
-          <motion.div
-            key={opens}
-            className="pointer-events-none absolute inset-x-0 z-20 flex h-[164px] items-center justify-center px-6 top-[max(42px,env(safe-area-inset-top))]"
-            // Plain text (no marker reveal): fades in as the card arrives, out as it leaves.
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.4, delay: 0.35 } }}
-            exit={{ opacity: 0, transition: { duration: 0.25 } }}
-          >
-            <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold text-balance text-case-file-beige">
-              Use your tactics in conversation, when you’re drawing out intel, or even when things drift a little… deeper.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Close (746:4511): 50px Black Tape circle with a beige ×, 327px below the screen's centre
-          (in step with the card). Sends the card back down. */}
-      <AnimatePresence>
-        {raised && (
-          <motion.button
-            type="button"
-            aria-label="Put the tactic card away"
-            className="absolute top-[calc(50%+327px)] left-[calc(50%-25px)] z-20 flex size-[50px] cursor-pointer items-center justify-center rounded-full bg-black-tape"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1, transition: { delay: 0.4, type: "spring", stiffness: 500, damping: 22 } }}
-            exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.18 } }}
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setRaised(false)}
-          >
-            <span className="absolute h-[2px] w-[17px] rotate-45 bg-case-file-beige" />
-            <span className="absolute h-[2px] w-[17px] -rotate-45 bg-case-file-beige" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <RaisedTacticIntro raised={raised} opens={opens} />
+      <PutAwayButton raised={raised} onClose={() => setRaised(false)} />
 
       {/* I'm ready: positioned as in Figma (1135:10029: x 24, 24px from the bottom), styled as the
           red CTA (Commie Red, Case File Beige text) rather than Figma's felt. Rises in once the

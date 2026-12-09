@@ -271,7 +271,8 @@ export function Assess() {
           transition={{ delay: result ? 0.6 : 0, duration: 0.5, ease }}
           style={{ pointerEvents: result ? 'auto' : 'none' }}
         >
-          <PillButton variant="beige">
+          {/* On to round 2, roles reversed (Answer). */}
+          <PillButton variant="beige" onClick={() => (location.hash = 'answer')}>
             <span className="cta-label trim-cap leading-none">Continue</span>
           </PillButton>
         </motion.div>

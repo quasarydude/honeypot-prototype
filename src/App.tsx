@@ -5,6 +5,7 @@ import { Booklet } from './screens/Booklet.tsx'
 import { Foil } from './screens/Foil.tsx'
 import { Splash } from './screens/Splash.tsx'
 import { Assess } from './screens/Assess.tsx'
+import { Answer } from './screens/Answer.tsx'
 import { Menu, MenuProvider } from './components/menu/Menu.tsx'
 
 // Screens are addressed by the URL hash (#booklet), so any screen can be linked directly.
@@ -33,6 +34,8 @@ export default function App() {
         <Foil />
       ) : screen === 'assess' ? (
         <Assess />
+      ) : screen === 'answer' ? (
+        <Answer />
       ) : (
         <>
           {intro !== 'splash' && (

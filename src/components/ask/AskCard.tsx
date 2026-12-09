@@ -5,6 +5,8 @@ import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
 import waitingPaper from '../../assets/ask/waiting-card.webp'
 import waitingMartini from '../../assets/ask/waiting-martini.webp'
+import answerLips from '../../assets/ask/answer-lips.svg'
+import answerLie from '../../assets/ask/answer-lie.svg'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -21,6 +23,10 @@ import waitingMartini from '../../assets/ask/waiting-martini.webp'
  * prototype has no other player, so it holds until the small "pst…click here" under it is tapped (a
  * demo control, not part of the design), then the card is swept off. "Oops, I’m not done yet"
  * on the back turns it face up again, for a tap made by mistake.
+ *
+ * `variant="answer"` (round 2, roles reversed): the Answer card instead (Figma Card/Answer/Lie, in
+ * "Player 2 (Answer)" 97:9404): black card stock, the lips, "Answer your rival. Your instructions
+ * are to;", LIE and the same "Tap when complete".
  */
 
 const W = 354
@@ -42,6 +48,8 @@ const FILL_HOLD = 0.22 // s: the tapped button shows filled red before the card 
 const FLIP = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const, lift: 90 } // as the tactic card's flip; lift: px toward the camera
 
 export function AskCard({
+  variant = 'ask',
+  demo = true,
   drop,
   delay = 0,
   lowered = false,
@@ -50,6 +58,9 @@ export function AskCard({
   onFlip,
   onSweep,
 }: {
+  variant?: 'ask' | 'answer'
+  /** Show the "pst…click here" demo control while waiting (nowhere to go yet after round 2). */
+  demo?: boolean
   drop: boolean
   /** Seconds after `drop` turns true before it starts to fall. */
   delay?: number
@@ -145,6 +156,21 @@ export function AskCard({
     flip(false)
   }
 
+  const completeButton = (
+        <motion.button
+          type="button"
+          onClick={complete}
+          whileTap={{ scale: 0.96 }}
+          // Tapped: fills Commie Red, label in Case File Beige (the red CTA).
+          initial={false}
+          animate={cleared ? { backgroundColor: '#d70c3e', color: '#f0e1d4' } : { backgroundColor: 'rgba(215, 12, 62, 0)', color: '#d70c3e' }}
+          transition={{ duration: 0.12, ease: 'easeOut' }}
+          className="relative flex w-full cursor-pointer items-center justify-center rounded-full border-3 border-commie-red p-[20px] font-display text-[16px] uppercase"
+        >
+          <span className="cta-label trim-cap leading-none">Tap when complete</span>
+        </motion.button>
+  )
+
   return (
     // Screen-sized, so LIFT's percentage is of the screen's height.
     <div
@@ -173,6 +199,12 @@ export function AskCard({
         }}
       >
         <motion.div className="absolute inset-0" style={{ rotateY: turn, transformStyle: 'preserve-3d' }}>
+        {variant === 'answer' ? (
+        <Face paper={waitingPaper} hidden={waiting} between>
+          <AnswerFace />
+          {completeButton}
+        </Face>
+        ) : (
         <Face paper={askPaper} hidden={waiting}>
         <div className="relative flex w-[250px] flex-1 flex-col items-center justify-between">
           {/* The conversation illustration. The drawing sits halfway between the card's top edge and
@@ -189,19 +221,9 @@ export function AskCard({
             </p>
           </div>
         </div>
-        <motion.button
-          type="button"
-          onClick={complete}
-          whileTap={{ scale: 0.96 }}
-          // Tapped: fills Commie Red, label in Case File Beige (the red CTA).
-          initial={false}
-          animate={cleared ? { backgroundColor: '#d70c3e', color: '#f0e1d4' } : { backgroundColor: 'rgba(215, 12, 62, 0)', color: '#d70c3e' }}
-          transition={{ duration: 0.12, ease: 'easeOut' }}
-          className="relative flex w-full cursor-pointer items-center justify-center rounded-full border-3 border-commie-red p-[20px] font-display text-[16px] uppercase"
-        >
-          <span className="cta-label trim-cap leading-none">Tap when complete</span>
-        </motion.button>
+          {completeButton}
         </Face>
+        )}
         {/* The back (I768:1970;725:1174). Figma's button there says "Tap to complete"; here it's the
             way back, so it's outlined, like the question side's. */}
         <Face back paper={waitingPaper} hidden={!waiting}>
@@ -232,9 +254,9 @@ export function AskCard({
       type="button"
       onClick={() => proceed.current?.()}
       className="absolute left-1/2 -translate-x-1/2 px-4 py-3 font-serif text-[8px] leading-none text-case-file-beige/60"
-      style={{ top: `calc(50% + ${H / 2 + 132}px)`, pointerEvents: waiting ? 'auto' : 'none' }}
+      style={{ top: `calc(50% + ${H / 2 + 132}px)`, pointerEvents: waiting && demo ? 'auto' : 'none' }}
       initial={{ opacity: 0 }}
-      animate={{ opacity: waiting && !sweepingState ? 1 : 0 }}
+      animate={{ opacity: waiting && demo && !sweepingState ? 1 : 0 }}
       transition={waiting ? { duration: 0.4, delay: 0.6 } : { duration: 0.2 }}
       tabIndex={waiting ? 0 : -1}
     >
@@ -245,11 +267,24 @@ export function AskCard({
 }
 
 /** One side of the card: its stock (with the card's shadow) and what's printed on it. */
-function Face({ paper, back = false, hidden, children }: { paper: string; back?: boolean; hidden: boolean; children: ReactNode }) {
+function Face({
+  paper,
+  back = false,
+  between = false,
+  hidden,
+  children,
+}: {
+  paper: string
+  back?: boolean
+  /** Its contents spread top to bottom (as Figma's justify-between) rather than 42px apart. */
+  between?: boolean
+  hidden: boolean
+  children: ReactNode
+}) {
   return (
     <div
       inert={hidden}
-      className={`absolute inset-0 flex flex-col items-center gap-[42px] p-[42px] ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      className={`absolute inset-0 flex flex-col items-center p-[42px] ${between ? 'justify-between' : 'gap-[42px]'} ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
@@ -270,7 +305,7 @@ function Face({ paper, back = false, hidden, children }: { paper: string; back?:
 
 /**
  * The line under the card, one for each side of it: "Slip this question…" and, while waiting, "Hold
- * tight…". 13px, 260px wide, broken into even lines. On the table, midway between the Ask card and
+ * tight…". 14px, 280px wide, broken into even lines. On the table, midway between the Ask card and
  * the tactic card tucked in at the bottom. Plain text (no marker reveal), as the raised tactic
  * card's intro: it fades in and out with `show`, so one gives way to the other as the card flips.
  */
@@ -284,7 +319,28 @@ export function AskInstruction({ show, children }: { show: boolean; children: Re
       transition={show ? { duration: 0.4, delay: 0.35 } : { duration: 0.25 }}
       aria-hidden={!show}
     >
-      <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold text-balance">{children}</p>
+      <p className="trim-cap w-[280px] text-center font-serif text-[14px] leading-[1.3] font-semibold text-balance">{children}</p>
     </motion.div>
+  )
+}
+
+/**
+ * The Answer card's print (I177:1161): the lips (80.5 × 44) over "Answer your rival. Your
+ * instructions are to;" (Prelom semibold 16, 1.3, centred; Figma's "Anwer" corrected), then LIE
+ * (151 × 62). Figma's "Remember your tactic agent." under LIE is left off (user, 2026-12-09).
+ */
+function AnswerFace() {
+  return (
+    <>
+      <div className="relative flex w-full flex-col items-center gap-[24px] p-[7px]">
+        <img src={answerLips} alt="" draggable={false} className="h-[44px] w-[80.5px] select-none" />
+        <p className="trim-cap text-center font-serif text-[16px] leading-[1.3] font-semibold">
+          Answer your rival. Your
+          <br />
+          instructions are to;
+        </p>
+      </div>
+      <img src={answerLie} alt="Lie" draggable={false} className="relative h-[62px] w-[151.4px] select-none" />
+    </>
   )
 }
