@@ -19,7 +19,7 @@ import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
-import { COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
+import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
 import { BLINDS, CoverBlinds, DeskBlinds, useBlinds } from '../components/booklet/BlindShadows.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
@@ -428,6 +428,16 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
               </Paper>
             </motion.div>
 
+            {/* The blind's shadow on the closed cover: one layer just above it (drawn inside the
+                cover's bending strips it would be blurred per strip, with seams). It's gone before
+                the cover opens. */}
+            <div
+              className="pointer-events-none absolute"
+              style={{ left: 0, top: -COVER_H / 2, transform: `translateZ(${leafCount * LEAF_GAP + 0.4}px)` }}
+            >
+              <CoverBlinds {...blinds} />
+            </div>
+
             {/* Leaves, bottom of the stack first; the cover is on top. */}
             {defs
               .map((def, i) => ({ def, i }))
@@ -445,9 +455,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                   overhang={def.kind === 'cover' ? OVERHANG : 0}
                   front={
                     def.kind === 'cover' ? (
-                      <CoverFront>
-                        <CoverBlinds {...blinds} />
-                      </CoverFront>
+                      <CoverFront />
                     ) : def.kind === 'filler' ? (
                       <Paper side="right">
                         <RifflePage art={def.art} />

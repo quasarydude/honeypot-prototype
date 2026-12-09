@@ -70,27 +70,52 @@ export function useBlinds(play: boolean) {
   return { p, cover, done }
 }
 
-const PATCH = 4000 // the shadow's size (stage px): it covers everything until its edge arrives
+// The shadow's size (stage px): long enough across the slats to cover the screen until its edge
+// arrives, and wide enough along them to span it.
+const PATCH = { w: 1700, h: 1500 }
 
-/** The striped shadow, its trailing edge at `edge` across the slats from the layer's centre. */
-function Shadow({ edge, colour, slats = 1 }: { edge: MotionValue<number>; colour: string; slats?: number }) {
+/**
+ * The striped shadow, its trailing edge at `edge` across the slats from the layer's centre.
+ *
+ * Its edges soften progressively to the right, as a real blind's shadow does further from the
+ * window: a sharp copy and a blurred copy, crossfaded across the layer (`fade`: % of the layer's
+ * width where the blur starts taking over, and where it's all blur).
+ */
+function Shadow({
+  edge,
+  colour,
+  slats = 1,
+  blur,
+  fade,
+}: {
+  edge: MotionValue<number>
+  colour: string
+  slats?: number
+  blur: number
+  fade: [number, number]
+}) {
   // A whole number of stripes, so the shadow ends on its last slat's soft edge, not mid-band.
-  const height = Math.ceil(PATCH / period(slats)) * period(slats)
+  const height = Math.ceil(PATCH.h / period(slats)) * period(slats)
   const y = useTransform(edge, (e) => e - height)
-  return (
+  const stripes = (filter?: string) => (
     <div className="absolute top-1/2 left-1/2 size-0" style={{ rotate: `${TURN}deg` }}>
       <motion.div
         className="absolute"
-        style={{
-          left: -PATCH / 2,
-          top: 0,
-          width: PATCH,
-          height,
-          y,
-          backgroundImage: bands(colour, slats),
-        }}
+        style={{ left: -PATCH.w / 2, top: 0, width: PATCH.w, height, y, filter, backgroundImage: bands(colour, slats) }}
       />
     </div>
+  )
+  const sharp = `linear-gradient(to right, black ${fade[0]}%, transparent ${fade[1]}%)`
+  const soft = `linear-gradient(to right, transparent ${fade[0]}%, black ${fade[1]}%)`
+  return (
+    <>
+      <div className="absolute inset-0" style={{ maskImage: sharp, WebkitMaskImage: sharp }}>
+        {stripes()}
+      </div>
+      <div className="absolute inset-0" style={{ maskImage: soft, WebkitMaskImage: soft }}>
+        {stripes(`blur(${blur}px)`)}
+      </div>
+    </>
   )
 }
 
@@ -108,18 +133,25 @@ export function DeskBlinds({ p, done }: { p: MotionValue<number>; cover: MotionV
       className="pointer-events-none absolute overflow-hidden"
       style={{ left: -DESK_SIZE / 2, top: -DESK_SIZE / 2, width: DESK_SIZE, height: DESK_SIZE, transform: 'translateZ(-1px)' }}
     >
-      <Shadow edge={edge} colour={DESK_SHADE} />
+      {/* The screen spans about 41–59% of the plane's width. */}
+      <Shadow edge={edge} colour={DESK_SHADE} blur={40} fade={[42, 58]} />
     </div>
   )
 }
 
-/** The cover's own shadow: drawn on the cover, inside the book's 3D. */
+/** The cover's own shadow: a layer just over the closed cover, inside the book's 3D. */
+const COVER_RADIUS = 34 // the cover's corners (Pages.tsx)
 export function CoverBlinds({ cover, done }: { p: MotionValue<number>; cover: MotionValue<number>; done: boolean }) {
   const edge = useTransform(cover, [0, 1], [ROLL.from * COVER.speed + COVER.lead, ROLL.to * COVER.speed + COVER.lead])
   if (done) return null
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ width: COVER_W, height: COVER_H }}>
-      <Shadow edge={edge} colour={COVER_SHADE} slats={COVER.slats} />
+    <div
+      aria-hidden
+      className="pointer-events-none absolute top-0 left-0 overflow-hidden"
+      style={{ width: COVER_W, height: COVER_H, borderRadius: `0 ${COVER_RADIUS}px ${COVER_RADIUS}px 0` }}
+    >
+      {/* Nearer the blind, so a little crisper than the desk's. */}
+      <Shadow edge={edge} colour={COVER_SHADE} slats={COVER.slats} blur={26} fade={[15, 95]} />
     </div>
   )
 }
