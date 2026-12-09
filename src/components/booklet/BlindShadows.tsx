@@ -23,7 +23,7 @@ import { COVER_H, COVER_W } from './settings.ts'
 export const BLINDS = {
   delay: 0.35, // s after the book lands before the blind starts to rise
   duration: 2.1, // s: the shadow rolling off
-  coverLag: 0.2, // s: the cover's shadow starts moving this long after the desk's
+  coverLag: 0.3, // s: the cover's shadow starts moving this long after the desk's
 }
 const K = COVER_W / 275 // the closed book is drawn 275px wide on screen: screen px → stage px
 const SLAT = { shade: 44 * K, soft: 12 * K, light: 30 * K } // wide slats, few of them
