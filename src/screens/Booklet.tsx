@@ -21,6 +21,7 @@ import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
+import { BLINDS, CoverBlinds, DeskBlinds, useBlinds } from '../components/booklet/BlindShadows.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
@@ -59,7 +60,9 @@ const CURL = {
 }
 
 const FALL = 0.67 // seconds for the drop, bounce and settle
-const COVER_BEAT = 1.2 // seconds to read the cover before it opens
+// Seconds on the closed cover before it opens: the blind shadows roll off it (BlindShadows),
+// then a moment in full light.
+const COVER_BEAT = BLINDS.delay + BLINDS.coverLag + BLINDS.duration + 0.35
 
 // Swiping between mission pages.
 // Accept mission: the remaining pages turn over, a beat, then the foil pack falls (≈0.58s in all).
@@ -169,6 +172,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const tip = useMotionValue(12) // …and tipped, so one edge lands first
   const sceneOpacity = useMotionValue(0)
 
+  const [landed, setLanded] = useState(false) // the closed book has dropped onto the desk
+  const blinds = useBlinds(landed)
   const [revealed, setRevealed] = useState(false) // camera has arrived on page 1
   const [interactive, setInteractive] = useState(false) // swiping allowed
   const [active, setActive] = useState(0) // mission page currently showing
@@ -255,6 +260,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
         ease: ['easeIn', 'easeOut', 'easeIn', 'easeOut', 'easeIn'],
       })
       if (cancelled) return
+      setLanded(true) // the light comes in: the blind shadows recede off the cover
 
       // 2. A beat to read the cover.
       await wait(COVER_BEAT)
@@ -390,6 +396,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
         onPanEnd={onPanEnd}
       >
         <Stage opacity={sceneOpacity} camera={camera}>
+          {/* The blind shadows on the desk, under the book. */}
+          <DeskBlinds {...blinds} />
           {/* The booklet. Origin = the spine. */}
           <motion.div
             className="absolute"
@@ -437,7 +445,9 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                   overhang={def.kind === 'cover' ? OVERHANG : 0}
                   front={
                     def.kind === 'cover' ? (
-                      <CoverFront />
+                      <CoverFront>
+                        <CoverBlinds {...blinds} />
+                      </CoverFront>
                     ) : def.kind === 'filler' ? (
                       <Paper side="right">
                         <RifflePage art={def.art} />
@@ -464,6 +474,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
               ))}
           </motion.div>
         </Stage>
+        {/* Venetian-blind shadows over the closed book, receding as the light comes in. */}
       </motion.div>
 
       {/* Menu (129:235) */}

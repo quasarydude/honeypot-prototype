@@ -66,7 +66,8 @@ const PHOTO_SCALE = COVER_W / (800 - 10 * 2)
 const PHOTO = { w: 800 * PHOTO_SCALE, h: 1289 * PHOTO_SCALE }
 const COVER_RADIUS = 34
 
-export function CoverFront() {
+/** The cover. `children` go over the photo (the blind shadows). */
+export function CoverFront({ children }: { children?: ReactNode }) {
   return (
     <div
       className="relative overflow-hidden"
@@ -79,6 +80,7 @@ export function CoverFront() {
         className="absolute max-w-none select-none"
         style={{ left: (COVER_W - PHOTO.w) / 2, top: (COVER_H - PHOTO.h) / 2, width: PHOTO.w, height: PHOTO.h }}
       />
+      {children}
     </div>
   )
 }
