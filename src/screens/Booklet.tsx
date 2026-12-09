@@ -17,6 +17,7 @@ import cover from '../assets/booklet/cover.webp'
 import lipstick from '../assets/foil/lipstick.png'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
+import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
@@ -145,9 +146,6 @@ const CTA = {
     boxShadow: '0 8px 24px -6px rgba(0,0,0,0)', // no glow
   },
 }
-// The riffled pages' illustrations, in the order they go by. Not mission 1's: that's the page you
-// land on straight after.
-const RIFFLE_ART = [lipstick, cheers, conversation]
 type LeafDef =
   | { kind: 'cover' }
   | { kind: 'filler'; art: string }
@@ -536,31 +534,6 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
-/**
- * A page riffled past on the way in: an illustration over two paragraphs of body copy
- * (placeholder lorem ipsum), printed plainly (no redaction). The copy is the mission pages'
- * serif ("has taken a keen interest in you.") at half size: Prelom semibold 9px, 1.3 leading,
- * half the tracking.
- */
-const RIFFLE_COPY = [
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.',
-  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.',
-]
-function RifflePage({ art }: { art: string }) {
-  return (
-    <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
-      <div className="flex w-[274px] flex-col items-center justify-center gap-[30px]" style={{ height: 566 }}>
-        <img src={art} alt="" draggable={false} className="h-[339px] w-[254px] shrink-0 select-none" />
-        <div className="flex w-[213px] flex-col gap-[9px] font-serif text-[9px] leading-[1.3] font-semibold tracking-[0.3px] text-commie-red">
-          {RIFFLE_COPY.map((text) => (
-            <p key={text}>{text}</p>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
   let order = 0

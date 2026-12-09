@@ -4,7 +4,7 @@ import { TOP_BAR } from './RoundStatus.tsx'
 import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
 import waitingPaper from '../../assets/ask/waiting-card.webp'
-import waitingHand from '../../assets/ask/waiting-hand.webp'
+import waitingMartini from '../../assets/ask/waiting-martini.webp'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -18,7 +18,8 @@ import waitingHand from '../../assets/ask/waiting-hand.webp'
  *
  * "Tap when complete" flips it over to its black back, "Awaiting rival action." (Figma "Player 1
  * (Desync)" 768:1966): the sync step, held until the other player has done their part. The
- * prototype has no other player, so it holds for WAIT, then the card is swept off. "Oops, I’m not done yet"
+ * prototype has no other player, so it holds until the small "pst…click here" under it is tapped (a
+ * demo control, not part of the design), then the card is swept off. "Oops, I’m not done yet"
  * on the back turns it face up again, for a tap made by mistake.
  */
 
@@ -39,7 +40,6 @@ const SHADOW = 'drop-shadow(0 22px 18px rgba(0, 0, 0, 0.5))'
 const CLEAR = 0.5 // s: "Tap when complete" — the card is swept off to the left
 const FILL_HOLD = 0.22 // s: the tapped button shows filled red before the card flips over
 const FLIP = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const, lift: 90 } // as the tactic card's flip; lift: px toward the camera
-const WAIT = 4 // s on "Awaiting rival action." (stands in for the other player)
 
 export function AskCard({
   drop,
@@ -99,6 +99,9 @@ export function AskCard({
   // wait that was called off never carries on to the next screen.
   const run = useRef(0)
   const sweeping = useRef(false)
+  const [sweepingState, setSweepingState] = useState(false)
+  // Lets the wait go on: the "pst…click here" prompt calls it.
+  const proceed = useRef<(() => void) | null>(null)
   useEffect(
     () => () => {
       run.current++
@@ -121,9 +124,11 @@ export function AskCard({
     if (ended()) return
     await flip(true)
     if (ended()) return
-    await new Promise((r) => setTimeout(r, WAIT * 1000))
+    await new Promise<void>((r) => (proceed.current = r))
+    proceed.current = null
     if (ended()) return
     sweeping.current = true
+    setSweepingState(true)
     onSweep?.()
     const sweep = { duration: CLEAR, ease: [0.55, 0, 0.85, 0.4] as const }
     animate(spin, -24, sweep)
@@ -135,6 +140,7 @@ export function AskCard({
   const goBack = () => {
     if (!waiting || sweeping.current) return
     run.current++
+    proceed.current = null
     setCleared(false)
     flip(false)
   }
@@ -203,10 +209,10 @@ export function AskCard({
             Awaiting rival action.
           </p>
           <img
-            src={waitingHand}
+            src={waitingMartini}
             alt=""
             draggable={false}
-            className="absolute top-1/2 left-1/2 h-[170px] w-[131.4px] -translate-x-1/2 -translate-y-1/2 mix-blend-screen select-none"
+            className="absolute top-1/2 left-1/2 h-[170px] w-[107.4px] -translate-x-1/2 -translate-y-1/2 select-none"
           />
           <motion.button
             type="button"
@@ -220,6 +226,20 @@ export function AskCard({
         </motion.div>
       </motion.div>
     </div>
+    {/* Demo control, not in the design: stands in for the rival finishing, so the wait goes on when
+        whoever's driving the prototype says so. Under the "Hold tight…" line. */}
+    <motion.button
+      type="button"
+      onClick={() => proceed.current?.()}
+      className="absolute left-1/2 -translate-x-1/2 px-4 py-3 font-serif text-[8px] leading-none text-case-file-beige/60"
+      style={{ top: `calc(50% + ${H / 2 + 132}px)`, pointerEvents: waiting ? 'auto' : 'none' }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: waiting && !sweepingState ? 1 : 0 }}
+      transition={waiting ? { duration: 0.4, delay: 0.6 } : { duration: 0.2 }}
+      tabIndex={waiting ? 0 : -1}
+    >
+      pst…click here
+    </motion.button>
     </div>
   )
 }

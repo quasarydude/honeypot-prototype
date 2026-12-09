@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import paper from '../assets/booklet/paper.jpg'
 import topSecret from '../assets/assess/top-secret.png'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
-import { FillerPage, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
+import { Paper, SpineGutter } from '../components/booklet/Pages.tsx'
+import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { MenuIcon } from '../components/Icons.tsx'
 import { PillButton } from '../components/PillButton.tsx'
@@ -118,7 +119,7 @@ export function Assess() {
       return img.decode().catch(() => undefined)
     }
     ;(async () => {
-      await Promise.all([document.fonts.ready, decode(paper)])
+      await Promise.all([document.fonts.ready, decode(paper), ...RIFFLE_ART.map(decode)])
       if (cancelled) return
 
       // 1. Drops in from above, slightly askew; one edge hits the table first, a small bounce.
@@ -237,9 +238,18 @@ export function Assess() {
                   above={leaves[i - 1]?.progress}
                   below={leaves[i + 1]}
                   overhang={i === 0 ? OVERHANG : 0}
-                  front={i === 0 ? <BlackCover /> : <FillerPage seed={i * 2 + 7} side="right" />}
-                  // The last page turned lies plain on the left, facing the question (as the foil screen).
-                  back={i === 0 ? <BlackCoverInside /> : i === leafCount - 1 ? <Paper side="left" /> : <FillerPage seed={i * 2 + 8} side="left" />}
+                  // The red book's riffled pages (illustration over lorem ipsum), here in greyscale.
+                  front={
+                    i === 0 ? (
+                      <BlackCover />
+                    ) : (
+                      <Paper side="right">
+                        <RifflePage grey art={RIFFLE_ART[(i - 1) % RIFFLE_ART.length]} />
+                      </Paper>
+                    )
+                  }
+                  // Printed on one side only, as the red book's: every page turned shows a plain back.
+                  back={i === 0 ? <BlackCoverInside /> : <Paper side="left" />}
                 />
               ))}
           </motion.div>
