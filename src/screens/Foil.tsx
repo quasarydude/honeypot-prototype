@@ -18,7 +18,8 @@ import {
   TACTIC_INSTRUCTION,
   TacticHeading,
 } from "../components/foil/TacticPage.tsx";
-import { AskCard, AskInstruction, RoundCounter } from "../components/ask/AskCard.tsx";
+import { AskCard, AskInstruction } from "../components/ask/AskCard.tsx";
+import { RoundStatus } from "../components/ask/RoundStatus.tsx";
 import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
 
 /**
@@ -33,8 +34,8 @@ import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
  *
  * I'm ready → Figma "Player 1 (Ask)" (1299:2113): the card tucks down to peek in at the bottom
  * (gaining a "Your tactic:" tag), the handbook snaps shut (its left half folds over onto the
- * right, cover up) and whips off to the left, the Ask card drops onto the table, and the round
- * counter pops in at the top.
+ * right, cover up) and whips off to the left, the Ask card is dealt onto the table, and the round
+ * pill ("Round 1 of 5") slides in at the top left, opposite the menu.
  */
 
 // Same framing as the booklet's final camera: page centred, 48px above centre, ×1.02, turned 3°.
@@ -74,10 +75,10 @@ export function Foil() {
   // I'm ready: 'tactic' → 'closing' (book shuts and leaves, card tucks away) → 'ask'.
   // 'round': the red "Your turn / Round one" screen between the book leaving and the question.
   const [stage, setStage] = useState<"tactic" | "closing" | "round" | "ask">("tactic");
-  const [landed, setLanded] = useState(false); // Ask card has landed → round counter
+  const [landed, setLanded] = useState(false); // Ask card has landed → round pill
   const [leaving, setLeaving] = useState(false); // "Tap when complete": off to Assess
   // Tucked tactic card tapped: it slides back up over the Ask card (Figma 159:598) with its
-  // intro text above and a close button below; the round counter and menu step aside.
+  // intro text above and a close button below; the round pill and menu step aside.
   const [raised, setRaised] = useState(false);
   const [opens, setOpens] = useState(0); // a fresh text reveal each time it's raised
   // The book's left half as one leaf (the cover, inside up), so it can fold shut over the right.
@@ -142,8 +143,8 @@ export function Foil() {
   return (
     <motion.main
       className="relative h-full w-full overflow-clip bg-black-tape select-none"
-      // The Ask screen's table is a touch darker (Figma #131212), so the round counter's
-      // Black Tape circles read against it.
+      // The Ask screen's table is a touch darker (Figma #131212), so the round pill's
+      // Black Tape reads against it.
       animate={{ backgroundColor: stage === "tactic" ? "#1b1b1b" : "#131212" }}
       transition={{ duration: 0.6 }}
     >
@@ -265,11 +266,12 @@ export function Foil() {
         />
       </motion.div>
 
-      {/* Ask screen: the question card drops in, then the round counter. */}
+      {/* Ask screen: the question card is dealt in, then the round pill. */}
       <AskCard
         drop={stage === "ask"}
         // Falls as the last of the red round-start scribble un-draws.
         delay={ROUND_START.exit - 0.1}
+        lowered={raised}
         onLanded={() => setLanded(true)}
         // Then on to the other player's assessment (Assess), from the same dark table.
         onComplete={() => (location.hash = "assess")}
@@ -278,7 +280,7 @@ export function Foil() {
       <AskInstruction show={landed} away={raised || leaving} />
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
-      <RoundCounter show={landed} away={raised} round={1} />
+      <RoundStatus show={landed && !raised} round={1} />
 
       {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred,
           300px wide), plain text (user, 2026-11-25); fades away when the card goes back down. */}

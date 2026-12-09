@@ -8,8 +8,7 @@ import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { MenuIcon } from '../components/Icons.tsx'
 import { PillButton } from '../components/PillButton.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
-import { RoundCounter } from '../components/ask/AskCard.tsx'
-import { setRoundResult } from '../components/ask/rounds.ts'
+import { RoundStatus } from '../components/ask/RoundStatus.tsx'
 import { Redact } from '../components/Redact.tsx'
 import { ResultCard, preloadResultCards, type Result } from '../components/assess/ResultCard.tsx'
 
@@ -45,7 +44,6 @@ const ease = [0.22, 1, 0.36, 1] as const
 function BlackCover() {
   return (
     <div
-      data-face="black"
       className="relative"
       style={{
         width: PAGE_W,
@@ -70,7 +68,6 @@ function BlackCover() {
 function BlackCoverInside() {
   return (
     <div
-      data-face="black"
       style={{
         width: PAGE_W,
         height: PAGE_H,
@@ -161,7 +158,7 @@ export function Assess() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <main aria-label="Your assessment" className="relative h-full w-full overflow-hidden bg-[#131212] select-none [&_[data-face]]:pointer-events-auto">
+    <main aria-label="Your assessment" className="relative h-full w-full overflow-hidden bg-[#131212] select-none">
       {/* 3D stage, as the booklet's. */}
       <motion.div className="absolute inset-0" style={{ opacity: sceneOpacity, perspective: SCENE.lens, perspectiveOrigin: '50% 50%', x: shakeX, y: shakeY }}>
         <motion.div
@@ -211,7 +208,6 @@ export function Assess() {
                         onClick={() => {
                           if (!answer.result || result) return
                           setResult(answer.result)
-                          setRoundResult(1, answer.result === 'success' ? 'win' : 'loss')
                         }}
                         whileTap={{ scale: 0.96 }}
                         className="flex h-[56.78px] cursor-pointer items-center justify-center rounded-full border-[3.407px] border-black-tape p-[22.712px] font-display text-[18.169px] whitespace-nowrap uppercase"
@@ -247,9 +243,8 @@ export function Assess() {
         </motion.div>
       </motion.div>
 
-      {/* The round counter, still up from the Ask screen; this round's result is marked on it
-          once the card has been slammed down. */}
-      <RoundCounter show instant overBook round={1} markDelay={0.45} />
+      {/* The round pill, still up from the Ask screen. */}
+      <RoundStatus instant round={1} />
 
       {result && <ResultCard result={result} shake={{ x: shakeX, y: shakeY }} />}
 

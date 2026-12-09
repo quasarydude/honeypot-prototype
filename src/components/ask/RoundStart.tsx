@@ -61,8 +61,8 @@ export function RoundStart({ round = 'One' }: { round?: string }) {
         {/* Layout only (invisible): the text set exactly as in Figma, which drawPage copies glyph
             by glyph onto the painted page. */}
         <div ref={layoutRef} aria-hidden className="invisible absolute inset-0">
-          {/* YOUR TURN (1302:2583): Wingman 16, tracked 5.28px, cap top at y 110 (as the round
-              counter: 86px below the menu's top padding). */}
+          {/* YOUR TURN (1302:2583): Wingman 16, tracked 5.28px, cap top at y 110 (86px
+              below the menu's top padding). */}
           <div className="absolute inset-x-0 flex justify-center top-[calc(max(24px,env(safe-area-inset-top))+86px)]">
             <p data-ink className="trim-cap font-display text-[16px] leading-none tracking-[5.28px] whitespace-nowrap uppercase">
               Your turn
