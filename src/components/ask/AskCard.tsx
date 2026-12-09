@@ -1,8 +1,10 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TOP_BAR } from './RoundStatus.tsx'
 import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
+import waitingPaper from '../../assets/ask/waiting-card.webp'
+import waitingHand from '../../assets/ask/waiting-hand.webp'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -13,6 +15,11 @@ import conversation from '../../assets/booklet/conversation.png'
  * off screen (top right), spinning, already low over the table. It touches down early and
  * slides the rest of the way on friction, slowing to a stop; the spin unwinds in the same
  * motion, square just as it stops.
+ *
+ * "Tap when complete" flips it over to its black back, "Awaiting rival action." (Figma "Player 1
+ * (Desync)" 768:1966): the sync step, held until the other player has done their part. The
+ * prototype has no other player, so it holds for WAIT, then the card is swept off. "Oops, I’m not done yet"
+ * on the back turns it face up again, for a tap made by mistake.
  */
 
 const W = 354
@@ -30,7 +37,9 @@ const FRICTION = [0.12, 0.8, 0.22, 1] as const // fast off the hand, a long glid
 const SHADOW = 'drop-shadow(0 22px 18px rgba(0, 0, 0, 0.5))'
 
 const CLEAR = 0.5 // s: "Tap when complete" — the card is swept off to the left
-const FILL_HOLD = 0.22 // s: the tapped button shows filled red before the card is swept away
+const FILL_HOLD = 0.22 // s: the tapped button shows filled red before the card flips over
+const FLIP = { duration: 0.7, ease: [0.4, 0, 0.2, 1] as const, lift: 90 } // as the tactic card's flip; lift: px toward the camera
+const WAIT = 4 // s on "Awaiting rival action." (stands in for the other player)
 
 export function AskCard({
   drop,
@@ -38,6 +47,7 @@ export function AskCard({
   lowered = false,
   onLanded,
   onComplete,
+  onFlip,
   onSweep,
 }: {
   drop: boolean
@@ -46,9 +56,11 @@ export function AskCard({
   /** The tactic card is raised over it: it slides down to the screen's centre, clear of the intro text. */
   lowered?: boolean
   onLanded?: () => void
-  /** "Tap when complete": called once the card has been swept off the table. */
+  /** Called once the card has been swept off the table. */
   onComplete?: () => void
-  /** "Tap when complete": called as the sweep starts. */
+  /** Called as the card starts to flip: to its waiting side (true), or back to the question (false). */
+  onFlip?: (waiting: boolean) => void
+  /** The wait is over: called as the sweep starts. */
   onSweep?: () => void
 }) {
   const x = useMotionValue(FROM.x)
@@ -78,20 +90,53 @@ export function AskCard({
     }
   }, [drop]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Done with: swept off the table to the left, picking up speed and a turn as it goes (the
-  // deal in reverse, out the other side).
-  const [cleared, setCleared] = useState(false)
+  // Tapped: over to the waiting side, then (the other player done) swept off the table to the
+  // left, picking up speed and a turn as it goes (the deal in reverse, out the other side).
+  const [cleared, setCleared] = useState(false) // tapped: the button's filled
+  const [waiting, setWaiting] = useState(false) // waiting side up
+  const turn = useMotionValue(0) // the flip: 0 question side up, 180 waiting side up
+  // Each tap starts a new run; going back, or leaving the screen (from the menu), ends it, so a
+  // wait that was called off never carries on to the next screen.
+  const run = useRef(0)
+  const sweeping = useRef(false)
+  useEffect(
+    () => () => {
+      run.current++
+    },
+    [],
+  )
+  const flip = (over: boolean) => {
+    setWaiting(over)
+    onFlip?.(over)
+    animate(z, [0, FLIP.lift, 0], { duration: FLIP.duration, ease: 'easeInOut' })
+    return animate(turn, over ? 180 : 0, { duration: FLIP.duration, ease: FLIP.ease })
+  }
   const complete = async () => {
     if (cleared) return
+    const id = ++run.current
+    const ended = () => run.current !== id
     setCleared(true)
-    // The button fills red under the finger first, then the card goes.
+    // The button fills red under the finger first, then the card turns over.
     await new Promise((r) => setTimeout(r, FILL_HOLD * 1000))
+    if (ended()) return
+    await flip(true)
+    if (ended()) return
+    await new Promise((r) => setTimeout(r, WAIT * 1000))
+    if (ended()) return
+    sweeping.current = true
     onSweep?.()
     const sweep = { duration: CLEAR, ease: [0.55, 0, 0.85, 0.4] as const }
     animate(spin, -24, sweep)
     animate(y, 60, sweep)
     await animate(x, -560, sweep)
-    onComplete?.()
+    if (!ended()) onComplete?.()
+  }
+  // "Oops, I’m not done yet": tapped complete by mistake. Calls off the wait and turns the question back up.
+  const goBack = () => {
+    if (!waiting || sweeping.current) return
+    run.current++
+    setCleared(false)
+    flip(false)
   }
 
   return (
@@ -106,7 +151,7 @@ export function AskCard({
       style={{ left: '50%', top: '50%', width: 0, height: 0, perspective: 1100, perspectiveOrigin: '0 0' }}
     >
       <motion.div
-        className="pointer-events-auto absolute flex flex-col items-center gap-[42px] p-[42px] text-commie-red"
+        className="absolute text-commie-red"
         style={{
           left: -W / 2,
           top: -H / 2,
@@ -118,15 +163,11 @@ export function AskCard({
           rotate,
           rotateX: tip,
           visibility: drop ? 'visible' : 'hidden',
+          transformStyle: 'preserve-3d',
         }}
       >
-        <img
-          src={askPaper}
-          alt=""
-          draggable={false}
-          className="absolute inset-0 size-full object-contain select-none"
-          style={{ filter: SHADOW }}
-        />
+        <motion.div className="absolute inset-0" style={{ rotateY: turn, transformStyle: 'preserve-3d' }}>
+        <Face paper={askPaper} hidden={waiting}>
         <div className="relative flex w-[250px] flex-1 flex-col items-center justify-between">
           {/* The conversation illustration. The drawing sits halfway between the card's top edge and
               the eyebrow. (The file is blank for 14px above the drawing at this size, hence the
@@ -154,20 +195,66 @@ export function AskCard({
         >
           <span className="cta-label trim-cap leading-none">Tap when complete</span>
         </motion.button>
+        </Face>
+        {/* The back (I768:1970;725:1174). Figma's button there says "Tap to complete"; here it's the
+            way back, so it's outlined, like the question side's. */}
+        <Face back paper={waitingPaper} hidden={!waiting}>
+          <p role="status" className="trim-cap relative w-[250px] font-serif text-[28px] leading-none font-bold">
+            Awaiting rival action.
+          </p>
+          <img
+            src={waitingHand}
+            alt=""
+            draggable={false}
+            className="absolute top-1/2 left-1/2 h-[170px] w-[131.4px] -translate-x-1/2 -translate-y-1/2 mix-blend-screen select-none"
+          />
+          <motion.button
+            type="button"
+            onClick={goBack}
+            whileTap={{ scale: 0.96 }}
+            className="relative mt-auto flex w-full cursor-pointer items-center justify-center rounded-full border-3 border-commie-red p-[20px] font-display text-[16px] uppercase"
+          >
+            <span className="cta-label trim-cap leading-none">Oops, I’m not done yet</span>
+          </motion.button>
+        </Face>
+        </motion.div>
       </motion.div>
     </div>
     </div>
   )
 }
 
+/** One side of the card: its stock (with the card's shadow) and what's printed on it. */
+function Face({ paper, back = false, hidden, children }: { paper: string; back?: boolean; hidden: boolean; children: ReactNode }) {
+  return (
+    <div
+      inert={hidden}
+      className={`absolute inset-0 flex flex-col items-center gap-[42px] p-[42px] ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      style={{
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+        transform: back ? 'rotateY(180deg)' : undefined,
+      }}
+    >
+      <img
+        src={paper}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 size-full object-contain select-none"
+        style={{ filter: SHADOW }}
+      />
+      {children}
+    </div>
+  )
+}
+
 /**
- * "Slip this question into the conversation. Don’t forget your tactic.": 13px, 260px wide so it
- * breaks into its two most even lines. On the table, midway between the Ask card and the tactic
- * card tucked in at the bottom. Plain text (no marker reveal), as the raised tactic card's intro:
- * it fades in once the Ask card has landed (`show`), and out while the tactic card is raised or
- * once the Ask card is swept off.
+ * The line under the card, one for each side of it: "Slip this question…" and, while waiting, "Hold
+ * tight…". 13px, 260px wide, broken into even lines. On the table, midway between the Ask card and
+ * the tactic card tucked in at the bottom. Plain text (no marker reveal), as the raised tactic
+ * card's intro: it fades in and out with `show`, so one gives way to the other as the card flips.
  */
-export function AskInstruction({ show }: { show: boolean }) {
+export function AskInstruction({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
       className="pointer-events-none absolute inset-x-0 flex items-center justify-center px-4 text-case-file-beige"
@@ -177,9 +264,7 @@ export function AskInstruction({ show }: { show: boolean }) {
       transition={show ? { duration: 0.4, delay: 0.35 } : { duration: 0.25 }}
       aria-hidden={!show}
     >
-      <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold">
-        Slip this question into the conversation. Don’t forget your tactic.
-      </p>
+      <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold text-balance">{children}</p>
     </motion.div>
   )
 }

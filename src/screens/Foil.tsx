@@ -37,6 +37,9 @@ import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
  * (gaining a "Your tactic:" tag), the handbook snaps shut (its left half folds over onto the
  * right, cover up) and whips off to the left, the Ask card is dealt onto the table, and the round
  * pill ("Round 1 of 5") slides in at the top left, opposite the menu.
+ *
+ * Tap when complete → "Player 1 (Desync)" (768:1966): the Ask card flips to "Awaiting rival action."
+ * and holds for a moment (AskCard's WAIT; "Oops, I’m not done yet" flips it back), then is swept off to the assessment (Assess).
  */
 
 // Same framing as the booklet's final camera: page centred, 48px above centre, ×1.02, turned 3°.
@@ -79,7 +82,8 @@ export function Foil() {
   // 'round': the red "Your turn / Round one" screen between the book leaving and the question.
   const [stage, setStage] = useState<"tactic" | "closing" | "round" | "ask">("tactic");
   const [landed, setLanded] = useState(false); // Ask card has landed → round pill
-  const [leaving, setLeaving] = useState(false); // "Tap when complete": off to Assess
+  const [waiting, setWaiting] = useState(false); // "Tap when complete": the card's over, "Awaiting rival action."
+  const [leaving, setLeaving] = useState(false); // the rival's done: off to Assess
   // Tucked tactic card tapped: it slides back up over the Ask card (Figma 159:598) with its
   // intro text above and a close button below; the round pill and menu step aside.
   const [raised, setRaised] = useState(false);
@@ -215,7 +219,8 @@ export function Foil() {
                         {TACTIC_INSTRUCTION}
                       </Redact>
                     </TacticHeading>
-                    <PackMarker />
+                    {/* Gone once the pack has landed on it, so it isn't there when the pack is opened. */}
+                    {!packLanded && <PackMarker />}
                   </Paper>
                 }
                 back={<Paper side="left" />}
@@ -275,8 +280,10 @@ export function Foil() {
           cardLocked={!turned}
           stowed={stage !== "tactic"}
           raised={raised}
+          // Slides out as the Ask card flips over to wait, and back in if it's flipped back.
+          away={waiting}
           onRaise={() => {
-            if (!landed) return;
+            if (!landed || waiting) return;
             setOpens((n) => n + 1);
             setRaised(true);
           }}
@@ -292,9 +299,15 @@ export function Foil() {
         onLanded={() => setLanded(true)}
         // Then on to the other player's assessment (Assess), from the same dark table.
         onComplete={() => (location.hash = "assess")}
+        onFlip={setWaiting}
         onSweep={() => setLeaving(true)}
       />
-      <AskInstruction show={landed && !raised && !leaving} />
+      <AskInstruction show={landed && !raised && !waiting}>
+        Slip this question into the conversation. Don’t forget your tactic.
+      </AskInstruction>
+      <AskInstruction show={waiting && !leaving}>
+        Hold tight, we’re just waiting for your rival to complete an action.
+      </AskInstruction>
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
       <RoundStatus show={landed && !raised} round={1} />

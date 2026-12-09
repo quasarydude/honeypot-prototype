@@ -146,6 +146,7 @@ export function FoilPack({
   cardLocked = false,
   stowed = false,
   raised = false,
+  away = false,
   onRaise,
   dropDelay = 0, // falls as soon as the screen appears (a pause here read as dead time)
 }: {
@@ -162,6 +163,8 @@ export function FoilPack({
   stowed?: boolean
   /** Tucked card brought back up over the Ask card (Figma "Expand Tactic_01", 159:598). */
   raised?: boolean
+  /** Tucked away, then slid right out of the screen (while the Ask card waits on the rival). */
+  away?: boolean
   /** The tucked card was tapped (once it has come to rest). */
   onRaise?: () => void
   dropDelay?: number
@@ -224,6 +227,7 @@ export function FoilPack({
   // bottom, so the same strip peeks in on any phone height).
   const [stow, setStow] = useState<Pt | null>(null)
   const [raise, setRaise] = useState<Pt | null>(null)
+  const [gone, setGone] = useState<Pt | null>(null)
   useEffect(() => {
     if (!stowed || !anchorRef.current) return
     const a = anchorRef.current.getBoundingClientRect() // 0 × 0: the pack's centre
@@ -233,6 +237,7 @@ export function FoilPack({
     const r = (-ROTATION * Math.PI) / 180 // into the pack's 3°-turned frame
     const toPack = (x: number, y: number) => ({ x: x * Math.cos(r) - y * Math.sin(r), y: x * Math.sin(r) + y * Math.cos(r) })
     setStow(toPack(dx, dy))
+    setGone(toPack(dx, dy + STOW.out))
     // Raised (159:598): same turn, centre 17px right of and 40px below the screen's centre.
     setRaise(toPack(screen.left + screen.width / 2 + RAISE.x - a.left, screen.top + screen.height / 2 + RAISE.y - a.top))
     setFocus(null)
@@ -618,9 +623,10 @@ export function FoilPack({
           out={cardOut}
           flipped={flipped}
           focus={focus}
-          stow={stow && raised && raise ? raise : stow}
+          stow={stow && away && gone ? gone : stow && raised && raise ? raise : stow}
           stowed={!!stow}
           raised={raised}
+          away={away}
           onRaise={onRaise}
           locked={cardLocked}
           cardRef={cardRef}
@@ -777,7 +783,8 @@ const CARD_SHADOW = {
 /** Where "I'm ready" tucks the card: offset from the screen's bottom centre, and its turn. */
 // x: Figma has +17, but the 2° turn already pushes the visible top strip ~7px right of the
 // card's centre, so it read off-centre. -7 puts what you see on the screen's centre (user, 2026-11-25).
-const STOW = { x: -7, below: 145, turn: 2 }
+// out: px further down that takes it off the screen altogether (95px of it shows when tucked).
+const STOW = { x: -7, below: 145, turn: 2, out: 140 }
 /** Raised again over the Ask card: centre this far below the screen's centre (same x and turn). */
 const RAISE = { x: 17, y: 40 } // exactly as Figma
 function Card({
@@ -787,6 +794,7 @@ function Card({
   stow,
   stowed,
   raised,
+  away,
   onRaise,
   locked,
   cardRef,
@@ -798,6 +806,7 @@ function Card({
   stow: Pt | null
   stowed: boolean
   raised: boolean
+  away: boolean
   onRaise?: () => void
   locked: boolean
   cardRef: React.RefObject<HTMLButtonElement | null>
@@ -809,7 +818,7 @@ function Card({
   const [grown, setGrown] = useState(false)
   // Tucked away it can be tapped (once at rest) to bring it back up; otherwise tap flips it.
   // Tucked away: a tap brings it back up. Raised (or before it's tucked): a tap flips it.
-  const tappable = stowed ? labelled : out && !locked
+  const tappable = stowed ? labelled && !away : out && !locked
   // Where the card sits (and its shadow under it, at page scale while it's lifted up close).
   const place = !out
     ? { scale: IN_PACK_SCALE, rotate: 0, x: 0, y: 0 }
