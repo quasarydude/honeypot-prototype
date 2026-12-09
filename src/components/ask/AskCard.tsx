@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { TOP_BAR } from './RoundStatus.tsx'
 import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
-import { Redact } from '../Redact.tsx'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -19,7 +18,7 @@ import { Redact } from '../Redact.tsx'
 const W = 354
 const H = 480
 const TACTIC_PEEK = 95 // px of the tucked tactic card showing at the bottom (half its 480, less STOW.below in FoilPack)
-const TEXT_H = 25 // px: the two lines of AskInstruction
+const TEXT_H = 26 // px: the two lines of AskInstruction
 /**
  * How far the card sits above the screen's centre (a share of the screen's height, plus px), so
  * the three gaps are equal: top bar → card → instruction → tucked tactic card.
@@ -162,24 +161,25 @@ export function AskCard({
 }
 
 /**
- * "Slip this question into the conversation. Don’t forget your tactic.": 12px, 240px wide
- * so it breaks into its two most even lines. On the table, midway between the Ask card and the
- * tactic card tucked in at the bottom. Un-redacts once the Ask card has landed (`show`), and
- * fades out while the tactic card is raised or once the Ask card is swept off (`away`).
+ * "Slip this question into the conversation. Don’t forget your tactic.": 13px, 260px wide so it
+ * breaks into its two most even lines. On the table, midway between the Ask card and the tactic
+ * card tucked in at the bottom. Plain text (no marker reveal), as the raised tactic card's intro:
+ * it fades in once the Ask card has landed (`show`), and out while the tactic card is raised or
+ * once the Ask card is swept off.
  */
-export function AskInstruction({ show, away }: { show: boolean; away: boolean }) {
-  if (!show) return null
+export function AskInstruction({ show }: { show: boolean }) {
   return (
     <motion.div
       className="pointer-events-none absolute inset-x-0 flex items-center justify-center px-4 text-case-file-beige"
       style={{ top: `calc(50% + ${H / 2}px + ${LIFT})`, bottom: TACTIC_PEEK }}
       initial={{ opacity: 0 }}
-      animate={{ opacity: away ? 0 : 1 }}
-      transition={{ duration: 0.25 }}
+      animate={{ opacity: show ? 1 : 0 }}
+      transition={show ? { duration: 0.4, delay: 0.35 } : { duration: 0.25 }}
+      aria-hidden={!show}
     >
-      <Redact as="p" className="trim-cap w-[240px] text-center font-serif text-[12px] leading-[1.3] font-semibold" delay={0.3} ignoreView>
+      <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold">
         Slip this question into the conversation. Don’t forget your tactic.
-      </Redact>
+      </p>
     </motion.div>
   )
 }

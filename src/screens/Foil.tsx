@@ -4,11 +4,12 @@ import {
   motion,
   useMotionTemplate,
   useMotionValue,
+  useTransform,
 } from "motion/react";
 import { useState } from "react";
-import { CoverFront, Paper } from "../components/booklet/Pages.tsx";
+import { CoverFront, Paper, SpineGutter } from "../components/booklet/Pages.tsx";
 import { Leaf } from "../components/booklet/Leaf.tsx";
-import { PAGE_H, PAGE_W } from "../components/booklet/settings.ts";
+import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W } from "../components/booklet/settings.ts";
 import { FoilPack } from "../components/foil/FoilPack.tsx";
 import { MenuIcon } from "../components/Icons.tsx";
 import { useMenu } from "../components/menu/Menu.tsx";
@@ -42,7 +43,9 @@ import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
 const FRAME = { scale: 1.02, y: -48, turn: 3 };
 // The booklet's first framing ("Booklet 1"): closed cover 275 × 444, centred, upright. The camera
 // pulls back to it while the book shuts, so the shut book sits exactly as it did when it landed.
-const CLOSED_FRAME = { scale: 275 / PAGE_W, y: 0, turn: 0 };
+const CLOSED_FRAME = { scale: 275 / COVER_W, y: 0, turn: 0 };
+// The cover overhangs the pages on its outer edge only: this shift centres it on screen.
+const CLOSED_X = (-OVERHANG / 2) * CLOSED_FRAME.scale;
 const LENS = 1100; // same perspective as the booklet, so the page turn looks the same
 
 const TURN = {
@@ -84,9 +87,10 @@ export function Foil() {
   // The book's left half as one leaf (the cover, inside up), so it can fold shut over the right.
   const shut = useMotionValue(1);
   const shutFlop = useMotionValue(0);
+  const gutterVisibility = useTransform(shut, (p) => (p > 0.5 ? "visible" : "hidden"));
   // Shut: the cover has landed. From here the book is just the flat cover photo (as Figma's
-  // "Booklet 1"): the photo has its own page edges, so the real page underneath is hidden (it
-  // poked out unevenly around them), and the bendable cover's strip seams go with it.
+  // "Booklet 1"), without the bendable cover's strip seams. The page underneath is hidden: the
+  // cover is bigger than it, so it can't be seen anyway.
   const [closed, setClosed] = useState(false);
   const bookX = useMotionValue(0);
   // Camera on the book: starts at the open-page framing (FRAME).
@@ -107,6 +111,7 @@ export function Foil() {
     animate(camY, CLOSED_FRAME.y, pullBack);
     animate(camS, CLOSED_FRAME.scale, pullBack);
     animate(camTurn, CLOSED_FRAME.turn, pullBack);
+    animate(bookX, CLOSED_X, { ...pullBack, duration: CLOSE.duration }); // done before the exit takes over
     await animate(shut, 0, {
       duration: CLOSE.duration,
       ease: [0.55, 0, 0.25, 1],
@@ -179,6 +184,11 @@ export function Foil() {
             className="absolute"
             style={{ left: -PAGE_W / 2, top: 0, transformStyle: "preserve-3d" }}
           >
+            {/* Paper under the spine, so no hairline of table shows between the two halves (as the
+                booklet). Gone once the cover is folding over (it would stick out past the shut book). */}
+            <motion.div className="absolute" style={{ left: 0, top: 0, z: -0.5, visibility: gutterVisibility }}>
+              <SpineGutter />
+            </motion.div>
             {/* Underneath: the "Flip the card…" page (hidden once the book is shut: see `closed`). */}
             <div className="absolute" style={{ left: 0, top: -PAGE_H / 2, visibility: closed ? "hidden" : "visible" }}>
               <Paper side="right">
@@ -212,7 +222,7 @@ export function Foil() {
               />
             ) : closed ? (
               // Shut: the flat cover photo, exactly where the folded leaf's cover lies.
-              <div className="absolute" style={{ left: 0, top: -PAGE_H / 2, width: PAGE_W, height: PAGE_H, transform: "translateZ(2px)" }}>
+              <div className="absolute" style={{ left: 0, top: -COVER_H / 2, transform: "translateZ(2px)" }}>
                 <CoverFront />
               </div>
             ) : (
@@ -224,8 +234,15 @@ export function Foil() {
                 bend={CLOSE.bend}
                 zRight={2}
                 zLeft={1}
+                overhang={OVERHANG}
                 front={<CoverFront />}
-                back={<Paper side="left" />}
+                back={
+                  // Just the page, where it lay: no rim of cover around it, which would pop into
+                  // view beside the open page before the book starts to shut.
+                  <div className="absolute" style={{ left: OVERHANG, top: OVERHANG }}>
+                    <Paper side="left" />
+                  </div>
+                }
               />
             )}
           </div>
@@ -277,13 +294,14 @@ export function Foil() {
         onComplete={() => (location.hash = "assess")}
         onSweep={() => setLeaving(true)}
       />
-      <AskInstruction show={landed} away={raised || leaving} />
+      <AskInstruction show={landed && !raised && !leaving} />
 
       <AnimatePresence>{stage === "round" && <RoundStart key="round" round="One" />}</AnimatePresence>
       <RoundStatus show={landed && !raised} round={1} />
 
-      {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred,
-          300px wide), plain text (user, 2026-11-25); fades away when the card goes back down. */}
+      {/* Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred),
+          set as the Ask screen's "Slip this question…" (13px, centred, 260px wide), plain
+          text (user, 2026-11-25); fades away when the card goes back down. */}
       <AnimatePresence>
         {raised && (
           <motion.div
@@ -294,7 +312,7 @@ export function Foil() {
             animate={{ opacity: 1, transition: { duration: 0.4, delay: 0.35 } }}
             exit={{ opacity: 0, transition: { duration: 0.25 } }}
           >
-            <p className="trim-cap w-[300px] font-serif text-[16px] leading-[1.1] font-semibold text-case-file-beige">
+            <p className="trim-cap w-[260px] text-center font-serif text-[13px] leading-[1.3] font-semibold text-balance text-case-file-beige">
               Use your tactics in conversation, when you’re drawing out intel, or even when things drift a little… deeper.
             </p>
           </motion.div>
@@ -327,7 +345,7 @@ export function Foil() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-6 pb-[max(24px,env(safe-area-inset-bottom))]">
         <motion.button
           type="button"
-          className={`flex h-[77px] w-full max-w-[354px] cursor-pointer items-center justify-center rounded-full border-3 border-commie-red bg-commie-red font-display text-[20px] text-case-file-beige uppercase shadow-[0_8px_24px_-6px_rgba(215,12,62,0.55)] ${turned && stage === "tactic" ? "pointer-events-auto" : ""}`}
+          className={`flex h-[77px] w-full max-w-[354px] cursor-pointer items-center justify-center rounded-full border-3 border-commie-red bg-commie-red font-display text-[20px] text-case-file-beige uppercase ${turned && stage === "tactic" ? "pointer-events-auto" : ""}`}
           initial={{ opacity: 0, y: 18 }}
           animate={
             stage !== "tactic"

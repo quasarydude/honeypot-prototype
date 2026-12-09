@@ -4,7 +4,7 @@ import paper from '../assets/booklet/paper.jpg'
 import topSecret from '../assets/assess/top-secret.png'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { FillerPage, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
-import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
+import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { MenuIcon } from '../components/Icons.tsx'
 import { PillButton } from '../components/PillButton.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
@@ -32,7 +32,7 @@ const ANSWERS: { text: string; result?: Result }[] = [
   { text: 'That was a lie', result: 'failure' },
   { text: 'That was a half–truth' },
 ]
-const CLOSED = { s: 275 / PAGE_W, y: 0, turn: 0 } // the closed book, as the handbook lands
+const CLOSED = { s: 275 / COVER_W, y: 0, turn: 0 } // the closed book, as the handbook lands
 const PAGE = { s: 1.02, y: -48, turn: 3 } // open on the page, as the foil screen
 const FILLERS = 2 // pages riffled past on the way in
 const FALL = 0.67 // s: drop, bounce and settle
@@ -46,9 +46,9 @@ function BlackCover() {
     <div
       className="relative"
       style={{
-        width: PAGE_W,
-        height: PAGE_H,
-        borderRadius: '4px 18px 18px 4px',
+        width: COVER_W,
+        height: COVER_H,
+        borderRadius: '0 24px 24px 0',
         background: 'linear-gradient(140deg, #2c2a2a 0%, #1f1d1d 40%, #171616 100%)',
         boxShadow: 'inset 0 0 0 1.5px rgba(255, 255, 255, 0.07), inset 16px 0 20px -14px rgba(0, 0, 0, 0.7)',
       }}
@@ -69,9 +69,9 @@ function BlackCoverInside() {
   return (
     <div
       style={{
-        width: PAGE_W,
-        height: PAGE_H,
-        borderRadius: '18px 4px 4px 18px',
+        width: COVER_W,
+        height: COVER_H,
+        borderRadius: '24px 0 0 24px',
         background: 'radial-gradient(120% 90% at 30% 40%, #232121 0%, #181717 70%)',
         boxShadow: 'inset -14px 0 22px -14px rgba(0, 0, 0, 0.6)',
       }}
@@ -86,7 +86,8 @@ export function Assess() {
   const camY = useMotionValue(CLOSED.y)
   const turn = useMotionValue(CLOSED.turn)
   const camera = useMotionTemplate`translate3d(0px, ${camY}px, 0) scale(${camS}) rotateZ(${turn}deg)`
-  // The book on the table (origin = the spine; -W/2 centres the closed cover)
+  // The book on the table (origin = the spine: centres the closed cover, then the open page)
+  const bookX = useMotionValue(-COVER_W / 2)
   const z = useMotionValue(700)
   const spin = useMotionValue(-9)
   const tip = useMotionValue(12)
@@ -147,6 +148,7 @@ export function Assess() {
       await Promise.all([
         turnLeaf(leaves[0], 1, OPEN.cover, 6), // board cover: stiff
         ...leaves.slice(1).map((leaf, i) => wait(OPEN.firstPage + i * stagger).then(() => turnLeaf(leaf, 1, OPEN.page, 22))),
+        animate(bookX, -PAGE_W / 2, push),
         animate(camS, PAGE.s, push),
         animate(camY, PAGE.y, push),
         animate(turn, PAGE.turn, push),
@@ -168,7 +170,7 @@ export function Assess() {
           {/* The book. Origin = the spine. */}
           <motion.div
             className="absolute"
-            style={{ left: 0, top: 0, x: -PAGE_W / 2, z, rotateZ: spin, rotateX: tip, transformStyle: 'preserve-3d' }}
+            style={{ left: 0, top: 0, x: bookX, z, rotateZ: spin, rotateX: tip, transformStyle: 'preserve-3d' }}
           >
             {/* Paper under the spine, so no hairline of table shows where the left and right
                 pages meet (as the booklet). Only once the cover is open (it would stick out past
@@ -234,6 +236,7 @@ export function Assess() {
                   zLeft={(i + 1) * LEAF_GAP}
                   above={leaves[i - 1]?.progress}
                   below={leaves[i + 1]}
+                  overhang={i === 0 ? OVERHANG : 0}
                   front={i === 0 ? <BlackCover /> : <FillerPage seed={i * 2 + 7} side="right" />}
                   // The last page turned lies plain on the left, facing the question (as the foil screen).
                   back={i === 0 ? <BlackCoverInside /> : i === leafCount - 1 ? <Paper side="left" /> : <FillerPage seed={i * 2 + 8} side="left" />}

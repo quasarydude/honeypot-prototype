@@ -14,7 +14,6 @@ import { PAGE_H, PAGE_W, SCENE } from './settings.ts'
  */
 
 const STRIPS = SCENE.strips // 5 by default (10 was tried: not worth the extra layers)
-const STRIP_W = PAGE_W / STRIPS
 /**
  * Which way the sheet curls mid-turn.
  *  1: the free edge leads, as if lifted by a finger at the edge (curls up from the edge).
@@ -29,6 +28,12 @@ const SHADE = 0.22
 const CAST = 0.8
 /** Share of the cast shadow tucked under the sheet (solid), before it spills past the edge (0–1). */
 const TUCK = 0.3
+/**
+ * How far over the first page is when it hides all of the open cover that's on screen (0–1). Tuned:
+ * its edge is past the left of the screen (from ~0.6), and it still bulges over the spine (until
+ * ~0.7), after which the cover's top corner would peek out there.
+ */
+const COVERED = 0.62
 
 // Solid under the sheet, then darkest at its edge and fading out beyond it.
 const spillAt = (t: number) => `${(TUCK + (1 - TUCK) * t) * 100}%`
@@ -60,19 +65,30 @@ type Props = {
   above?: MotionValue<number>
   /** The leaf below this one (undefined for the last leaf). */
   below?: { progress: MotionValue<number>; flop: MotionValue<number> }
+  /** Px the leaf reaches past the pages at its outer edge, top and bottom (covers: OVERHANG). */
+  overhang?: number
 }
 
-export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, below }: Props) {
+/** A leaf's size: its strips' width and its height. */
+type Size = { stripW: number; h: number }
+
+export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, below, overhang = 0 }: Props) {
+  const size: Size = { stripW: (PAGE_W + overhang) / STRIPS, h: PAGE_H + overhang * 2 }
   // Only draw a leaf while it can be seen: from the moment the leaf above it starts to lift
   // (uncovering it) until the leaf below it has landed on top of it on the left and stopped
   // wobbling (its lifted edge would otherwise show the table through the gap). Stacked
   // leaves sit fractions of a pixel apart, so drawing hidden ones makes them z-fight —
   // the content underneath flickers through while the camera moves.
+  // A cover is bigger than the pages, so its edge would still show past a landed page: it goes
+  // sooner, as soon as the page turning onto it is over everything in view.
   const started = useMotionValue(1)
   const neverLands = useMotionValue(0)
   const visibility = useTransform(
     [above ?? started, below?.progress ?? neverLands, below?.flop ?? neverLands],
-    ([a, b, bFlop]: number[]) => (a > 0 && (b < 1 || Math.abs(bFlop) > 0.05) ? 'visible' : 'hidden'),
+    ([a, b, bFlop]: number[]) => {
+      const covered = overhang > 0 ? b >= COVERED : b >= 1 && Math.abs(bFlop) <= 0.05
+      return a > 0 && !covered ? 'visible' : 'hidden'
+    },
   )
 
   // Each strip's turn (0–1) follows p^exponent. Exponent > 1 turns late, < 1 turns early.
@@ -118,7 +134,7 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
   // uncovered page: darkest at the edge, fading out beyond it, reaching further the higher
   // the sheet is lifted. It lies flat on the page below and only moves, scales and fades.
   const footprint = useTransform(abs, (as: number[]) =>
-    as.reduce((x, a) => x + STRIP_W * Math.cos((a * Math.PI) / 180), 0),
+    as.reduce((x, a) => x + size.stripW * Math.cos((a * Math.PI) / 180), 0),
   )
   const liftAmount = useTransform(progress, (p) => Math.sin(Math.PI * Math.min(1, Math.max(0, p))))
   // The spill runs from a thin contact line to ~55% of the page. The shadow also starts some way
@@ -169,9 +185,9 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
         className="absolute"
         style={{
           left: 0,
-          top: -PAGE_H / 2,
-          width: STRIP_W,
-          height: PAGE_H,
+          top: -size.h / 2,
+          width: size.stripW,
+          height: size.h,
           transformStyle: 'preserve-3d',
           transformOrigin: '0% 50%',
           z,
@@ -179,7 +195,7 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
           visibility,
         }}
       >
-        <Strip index={0} front={front} back={back} angles={angles} shades={hingeShade} />
+        <Strip index={0} size={size} front={front} back={back} angles={angles} shades={hingeShade} />
       </motion.div>
     </>
   )
@@ -187,12 +203,14 @@ export function Leaf({ front, back, progress, flop, bend, zRight, zLeft, above, 
 
 function Strip({
   index,
+  size,
   front,
   back,
   angles,
   shades,
 }: {
   index: number
+  size: Size
   front: ReactNode
   back: ReactNode
   angles: MotionValue<number>[]
@@ -200,25 +218,25 @@ function Strip({
 }) {
   return (
     <>
-      <Face side="front" index={index} shades={shades}>
+      <Face side="front" index={index} size={size} shades={shades}>
         {front}
       </Face>
-      <Face side="back" index={index} shades={shades}>
+      <Face side="back" index={index} size={size} shades={shades}>
         {back}
       </Face>
       {index < STRIPS - 1 && (
         <motion.div
           className="absolute top-0"
           style={{
-            left: STRIP_W,
-            width: STRIP_W,
-            height: PAGE_H,
+            left: size.stripW,
+            width: size.stripW,
+            height: size.h,
             transformStyle: 'preserve-3d',
             transformOrigin: '0% 50%',
             rotateY: angles[index + 1],
           }}
         >
-          <Strip index={index + 1} front={front} back={back} angles={angles} shades={shades} />
+          <Strip index={index + 1} size={size} front={front} back={back} angles={angles} shades={shades} />
         </motion.div>
       )}
     </>
@@ -229,11 +247,13 @@ function Strip({
 function Face({
   side,
   index,
+  size,
   shades,
   children,
 }: {
   side: 'front' | 'back'
   index: number
+  size: Size
   shades: MotionValue<number>[]
   children: ReactNode
 }) {
@@ -252,14 +272,14 @@ function Face({
       style={{
         left: 0,
         // +0.6px overlap hides hairline seams between strips.
-        width: STRIP_W + 0.6,
-        height: PAGE_H,
+        width: size.stripW + 0.6,
+        height: size.h,
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
         transform: side === 'back' ? 'rotateY(180deg)' : undefined,
       }}
     >
-      <div className="absolute top-0" style={{ left: -offset * STRIP_W, width: PAGE_W, height: PAGE_H }}>
+      <div className="absolute top-0" style={{ left: -offset * size.stripW, width: size.stripW * STRIPS, height: size.h }}>
         {children}
       </div>
       <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: shading }} />

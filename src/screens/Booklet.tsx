@@ -18,7 +18,7 @@ import lipstick from '../assets/foil/lipstick.png'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
-import { PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
+import { COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
@@ -45,7 +45,7 @@ const ease = [0.22, 1, 0.36, 1] as const
 const LEAF_GAP = 0.8 // px between stacked leaves
 
 // Camera framings (scale is relative to the page's zoomed-in size).
-const CLOSED = { s: 275 / PAGE_W, y: 0 } // "Booklet 1": cover 275 × 444, centred, upright
+const CLOSED = { s: 275 / COVER_W, y: 0 } // "Booklet 1": cover 275 × 444, centred, upright
 const PAGE = { s: 1.02, y: -48, turn: 3 } // "Player 1 Accept (One)": open page, turned 3°
 
 /** The corner curl on the first two mission pages (px folded along each edge, at page size). */
@@ -142,7 +142,7 @@ const CTA = {
     backgroundColor: '#d70c3e', // Commie Red
     borderColor: '#d70c3e',
     color: '#f0e1d4', // Case File Beige
-    boxShadow: '0 8px 24px -6px rgba(215,12,62,0.55)',
+    boxShadow: '0 8px 24px -6px rgba(0,0,0,0)', // no glow
   },
 }
 // The riffled pages' illustrations, in the order they go by. Not mission 1's: that's the page you
@@ -165,7 +165,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const tilt = useMotionValue(SCENE.tilt)
   const turn = useMotionValue(SCENE.turn)
   // Booklet on the table
-  const groupX = useMotionValue(-PAGE_W / 2) // spine position; -W/2 centres the closed cover
+  const groupX = useMotionValue(-COVER_W / 2) // spine position: centres the closed cover, then the open page
   const groupZ = useMotionValue(700) // height above the table, for the drop
   const spin = useMotionValue(-9) // slightly askew as it falls…
   const tip = useMotionValue(12) // …and tipped, so one edge lands first
@@ -285,6 +285,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
           .map((leaf, i) =>
             wait(OPEN.firstPage + i * stagger).then(() => turnLeaf(leaf, 1, OPEN.page, 22)), // thin pages: floppy
           ),
+        animate(groupX, -PAGE_W / 2, push),
         animate(camS, PAGE.s, push),
         animate(camY, PAGE.y, push),
         animate(tilt, SCENE.level ? 0 : SCENE.tilt, push),
@@ -435,6 +436,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                   zLeft={(i + 1) * LEAF_GAP}
                   above={leaves[i - 1]?.progress}
                   below={leaves[i + 1]}
+                  overhang={def.kind === 'cover' ? OVERHANG : 0}
                   front={
                     def.kind === 'cover' ? (
                       <CoverFront />

@@ -32,3 +32,12 @@ export const SCENE = {
 /** Page size in px, at the size it's shown when the camera is zoomed in (keeps text sharp). */
 export const PAGE_W = 400
 export const PAGE_H = 644 // the cover photo's proportions
+
+/**
+ * The covers are slightly bigger than the pages: this many px past them at the outer edge, top and
+ * bottom (none at the spine), so a closed cover hides the pages completely. The handbook's corner
+ * is rounder than the pages', so below ~5 the pages' corners would poke out past it.
+ */
+export const OVERHANG = 6
+export const COVER_W = PAGE_W + OVERHANG
+export const COVER_H = PAGE_H + OVERHANG * 2

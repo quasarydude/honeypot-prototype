@@ -2,14 +2,14 @@ import type { ReactNode } from 'react'
 import paper from '../../assets/booklet/paper.jpg'
 import cover from '../../assets/booklet/cover.webp'
 import emblem from '../../assets/booklet/cover-emblem.svg'
-import { PAGE_H, PAGE_W } from './settings.ts'
+import { COVER_H, COVER_W, PAGE_H, PAGE_W } from './settings.ts'
 
 /**
  * Page artwork. Pages are flat, straight-on art (the 3D scene adds the perspective):
  * a paper background image with live HTML on top, so text stays sharp and can be redacted.
  */
 
-const RADIUS = 18 // matches the cover photo's rounded corner at page size
+const RADIUS = 18 // the pages' rounded outer corners
 
 /** A blank sheet. `side` is which side of the spread it sits on, for the rounded outer corners. */
 export function Paper({ side, children }: { side: 'left' | 'right'; children?: ReactNode }) {
@@ -61,18 +61,34 @@ export function SpineGutter({ width = 6 }: { width?: number }) {
 
 // The fox emblem (Figma "Booklet 1", 1288:1018): 65.34 × 64 on the 275 × 444 cover, dead
 // centre. Scaled to the cover's page size here.
-const EMBLEM = { w: 65.343 * (PAGE_W / 275), h: 64 * (PAGE_W / 275) }
+const EMBLEM = { w: 65.343 * (COVER_W / 275), h: 64 * (COVER_W / 275) }
+
+// The cover photo (800 × 1289) has a soft edge and a sliver of its own pages around the red. It's
+// cropped to the red: 10px off each side, the same scale in height, centred, with the corners
+// rounded just inside the photo's own.
+const PHOTO_SCALE = COVER_W / (800 - 10 * 2)
+const PHOTO = { w: 800 * PHOTO_SCALE, h: 1289 * PHOTO_SCALE }
+const COVER_RADIUS = 34
 
 export function CoverFront() {
   return (
-    <div className="relative" style={{ width: PAGE_W, height: PAGE_H }}>
-      <img src={cover} alt="" draggable={false} className="block size-full max-w-none select-none" />
+    <div
+      className="relative overflow-hidden"
+      style={{ width: COVER_W, height: COVER_H, borderRadius: `0 ${COVER_RADIUS}px ${COVER_RADIUS}px 0` }}
+    >
+      <img
+        src={cover}
+        alt=""
+        draggable={false}
+        className="absolute max-w-none select-none"
+        style={{ left: (COVER_W - PHOTO.w) / 2, top: (COVER_H - PHOTO.h) / 2, width: PHOTO.w, height: PHOTO.h }}
+      />
       <img
         src={emblem}
         alt=""
         draggable={false}
         className="absolute max-w-none select-none"
-        style={{ left: (PAGE_W - EMBLEM.w) / 2, top: (PAGE_H - EMBLEM.h) / 2, width: EMBLEM.w, height: EMBLEM.h }}
+        style={{ left: (COVER_W - EMBLEM.w) / 2, top: (COVER_H - EMBLEM.h) / 2, width: EMBLEM.w, height: EMBLEM.h }}
       />
     </div>
   )
@@ -82,11 +98,10 @@ export function CoverFront() {
 export function CoverInside() {
   return (
     <div
-      className="size-full"
       style={{
-        width: PAGE_W,
-        height: PAGE_H,
-        borderRadius: `${RADIUS}px 0 0 ${RADIUS}px`,
+        width: COVER_W,
+        height: COVER_H,
+        borderRadius: `${COVER_RADIUS}px 0 0 ${COVER_RADIUS}px`,
         background:
           'radial-gradient(120% 90% at 70% 40%, #c8213f 0%, #b01a35 60%, #96142c 100%), #b01a35',
         boxShadow: 'inset -14px 0 22px -14px rgba(0,0,0,0.45)',
