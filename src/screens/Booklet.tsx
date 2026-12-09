@@ -21,6 +21,7 @@ import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
+import { MartiniPattern } from '../components/MartiniPattern.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
@@ -382,6 +383,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black-tape select-none">
+      {/* Under the book: the martini drifting on Black Tape (trial, user 2026-12-09). */}
+      <MartiniPattern />
       {/* 3D stage: table + booklet. The whole screen is the swipe area. */}
       <motion.div
         className="absolute inset-0"

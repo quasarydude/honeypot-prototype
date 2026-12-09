@@ -86,3 +86,23 @@
     transform: translateY(0.135em);
   }
 }
+
+/* MartiniPattern: one tile's height upwards per loop (seamless), linear and endless. */
+@keyframes martini-drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-1 * var(--martini-tile)));
+  }
+}
+.martini-drift {
+  animation-name: martini-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .martini-drift {
+    animation: none;
+  }
+}
