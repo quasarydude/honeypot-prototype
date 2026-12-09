@@ -1,5 +1,5 @@
 import { animate, motion, useMotionValue, type MotionValue } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import cardFront from '../../assets/foil/card-front.webp'
 import cardBack from '../../assets/foil/card-back.webp'
 import cardBackMask from '../../assets/foil/card-back-mask.webp'
@@ -50,12 +50,18 @@ export function TacticCard({
 }) {
   const own = useMotionValue(flipped ? 180 : 0)
   const rotateY = turn ?? own
+  // The question card's flip (AskCard's FLIP): it lifts 90px toward the camera as it turns and
+  // settles back down as it lands.
+  const z = useMotionValue(0)
+  const first = useRef(true)
   useEffect(() => {
     const run = animate(rotateY, flipped ? 180 : 0, { duration: 0.7, ease: [0.4, 0, 0.2, 1] })
+    if (first.current) first.current = false
+    else animate(z, [0, 90, 0], { duration: 0.7, ease: 'easeInOut' })
     return () => run.stop()
-  }, [flipped, rotateY])
+  }, [flipped, rotateY]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <motion.div className="relative size-full" style={{ transformStyle: 'preserve-3d', rotateY }}>
+    <motion.div className="relative size-full" style={{ transformStyle: 'preserve-3d', rotateY, z }}>
       <Face shadow={shadow}>
         <Front labelled={labelled} />
       </Face>

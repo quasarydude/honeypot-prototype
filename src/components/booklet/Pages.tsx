@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import paper from '../../assets/booklet/paper.jpg'
 import cover from '../../assets/booklet/cover.webp'
-import emblem from '../../assets/booklet/cover-emblem.svg'
 import { COVER_H, COVER_W, PAGE_H, PAGE_W } from './settings.ts'
 
 /**
@@ -59,11 +58,8 @@ export function SpineGutter({ width = 6 }: { width?: number }) {
   )
 }
 
-// The fox emblem (Figma "Booklet 1", 1288:1018): 65.34 × 64 on the 275 × 444 cover, dead
-// centre. Scaled to the cover's page size here.
-const EMBLEM = { w: 65.343 * (COVER_W / 275), h: 64 * (COVER_W / 275) }
-
-// The cover photo (800 × 1289) has a soft edge and a sliver of its own pages around the red. It's
+// The cover photo (Honeypot/_assets/cover.png, 800 × 1289; everything on the cover is printed in
+// it: title, "2nd issue", the illustration, the panel) has a soft edge and a sliver of its own pages around the red. It's
 // cropped to the red: 10px off each side, the same scale in height, centred, with the corners
 // rounded just inside the photo's own.
 const PHOTO_SCALE = COVER_W / (800 - 10 * 2)
@@ -82,13 +78,6 @@ export function CoverFront() {
         draggable={false}
         className="absolute max-w-none select-none"
         style={{ left: (COVER_W - PHOTO.w) / 2, top: (COVER_H - PHOTO.h) / 2, width: PHOTO.w, height: PHOTO.h }}
-      />
-      <img
-        src={emblem}
-        alt=""
-        draggable={false}
-        className="absolute max-w-none select-none"
-        style={{ left: (COVER_W - EMBLEM.w) / 2, top: (COVER_H - EMBLEM.h) / 2, width: EMBLEM.w, height: EMBLEM.h }}
       />
     </div>
   )
