@@ -11,7 +11,7 @@ import martini from '../assets/ask/waiting-martini.webp'
  * and to the left; it moves exactly one tile per loop, so the loop is seamless.
  */
 const GLASS_H = 150
-const TILE = { w: 225, h: 210 } // two glasses: one per column, the second dropped half a row
+const TILE = { w: 310, h: 290 } // two glasses: one per column, the second dropped half a row
 const SPEED = 12 // px per second
 const TURN = -25
 
@@ -76,6 +76,8 @@ export function MartiniPattern() {
           }}
         />
       </div>
+      {/* Scrim: Black Tape at 66%, so the pattern sits back behind the book. */}
+      <div className="absolute inset-0 bg-black-tape/66" />
     </div>
   )
 }
