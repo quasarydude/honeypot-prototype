@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import operative from '../assets/booklet/operative.png'
 import charm from '../assets/booklet/charm.png'
+import charmAccessible from '../assets/booklet/charm-accessible.png'
 import cheers from '../assets/booklet/cheers.png'
 import conversation from '../assets/booklet/conversation.png'
 import cover from '../assets/booklet/cover.webp'
@@ -22,6 +23,7 @@ import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/bookl
 import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
 import { BLINDS, CoverBlinds, DeskBlinds, useBlinds } from '../components/booklet/BlindShadows.tsx'
+import { useContrast, useLiveRed } from '../components/contrast.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
@@ -90,6 +92,8 @@ const SWIPE = {
 type Line = { style: 'serif' | 'display'; text: string; size?: 18 | 24 }
 type Mission = {
   art: string
+  /** The high contrast version of the illustration, where there is one. */
+  artHigh?: string
   /** The art's box width (339 tall). Default 212, which crops a 3:4 illustration's sides; art
    *  drawn edge to edge takes 254, its full width at that height. */
   artWidth?: number
@@ -117,6 +121,7 @@ const MISSIONS: Mission[] = [
   },
   {
     art: charm,
+    artHigh: charmAccessible,
     artWidth: 254, // the two hands run edge to edge: shown whole
     layout: 'spread',
     width: 274,
@@ -150,6 +155,13 @@ const CTA = {
     color: '#f0e1d4', // Case File Beige
     boxShadow: '0 8px 24px -6px rgba(0,0,0,0)', // no glow
   },
+  // High contrast: Case File Beige, label in Black Tape.
+  liveHigh: {
+    backgroundColor: '#f0e1d4',
+    borderColor: '#f0e1d4',
+    color: '#1b1b1b',
+    boxShadow: '0 8px 24px -6px rgba(0,0,0,0)',
+  },
 }
 type LeafDef =
   | { kind: 'cover' }
@@ -175,6 +187,8 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
   const sceneOpacity = useMotionValue(0)
 
   const [landed, setLanded] = useState(false) // the closed book has dropped onto the desk
+  const liveRed = useLiveRed() // the CTA's red label (Case File Beige in high contrast)
+  const { high } = useContrast()
   const blinds = useBlinds(landed)
   const [revealed, setRevealed] = useState(false) // camera has arrived on page 1
   const [interactive, setInteractive] = useState(false) // swiping allowed
@@ -248,7 +262,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000))
 
     const run = async () => {
-      await Promise.all([document.fonts.ready, decode(cover), decode(paper), decode(lipstick), decode(cheers), ...MISSIONS.map((m) => decode(m.art))])
+      await Promise.all([document.fonts.ready, decode(cover), decode(paper), decode(lipstick), decode(cheers), ...MISSIONS.map((m) => decode(m.art)), ...MISSIONS.flatMap((m) => (m.artHigh ? [decode(m.artHigh)] : []))])
       if (cancelled) return
 
       // 1. Falls straight down from above, slightly askew; one edge hits the desk first,
@@ -517,7 +531,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
               key={i}
               role="tab"
               aria-selected={i === active}
-              className="h-[8px] rounded-full bg-commie-red"
+              className="hc-beige h-[8px] rounded-full bg-commie-red"
               initial={false}
               animate={{ width: i === active ? 30 : 8, opacity: i === active ? 1 : 0.85 }}
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
@@ -540,7 +554,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
           type="button"
           className="flex h-[77px] w-full cursor-pointer items-center justify-center gap-[8.77px] rounded-full border-3 font-display text-[20px] uppercase"
           initial={false}
-          animate={onLastPage ? CTA.live : CTA.muted}
+          animate={onLastPage ? (high ? CTA.liveHigh : CTA.live) : { ...CTA.muted, color: liveRed }}
           transition={onLastPage ? { duration: 0.6, ease: 'easeOut', delay: 0.55 } : { duration: 0.3, ease: 'easeOut' }}
           whileTap={{ scale: 0.96 }}
           onClick={accept}
@@ -559,6 +573,7 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
   // Lines un-redact top to bottom, one after another.
   let order = 0
   const spread = mission.layout === 'spread'
+  const { high } = useContrast()
   return (
     <div className="absolute inset-0 flex items-center justify-center" style={{ paddingTop: COPY_DROP * 2 }}>
       <div
@@ -566,7 +581,7 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
         style={{ height: spread ? 514 : 566 }}
       >
         {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
-        <img src={mission.art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: mission.artWidth ?? 212 }} />
+        <img src={(high && mission.artHigh) || mission.art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: mission.artWidth ?? 212 }} />
         <div className="flex flex-col items-center gap-[30px] text-center text-commie-red">
           <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap ?? LINE_GAP, letterSpacing: mission.tracking }}>
             {mission.groups.map((group, g) => (

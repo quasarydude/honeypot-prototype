@@ -2,9 +2,12 @@ import { animate, motion, useMotionValue, type MotionValue } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import cardFront from '../../assets/foil/card-front.webp'
 import cardBack from '../../assets/foil/card-back.webp'
+import cardBackBlack from '../../assets/foil/card-back-black.webp'
 import cardBackMask from '../../assets/foil/card-back-mask.webp'
 import snakeBeige from '../../assets/foil/snake-beige.svg'
 import snakeRed from '../../assets/foil/snake-red.svg'
+import snakeBlack from '../../assets/foil/snake-black.svg'
+import { useContrast } from '../contrast.tsx'
 import snakeRing from '../../assets/foil/snake-ring.svg'
 
 /**
@@ -102,7 +105,7 @@ function Front({ labelled }: { labelled: boolean }) {
             animate={labelled ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           >
-            <p className="mb-[24px] rounded-[2px] bg-case-file-beige p-[7px] font-serif text-[18px] leading-none font-semibold text-commie-red">
+            <p className="on-paper mb-[24px] rounded-[2px] bg-case-file-beige p-[7px] font-serif text-[18px] leading-none font-semibold text-commie-red">
               <span className="trim-cap block">Your tactic:</span>
             </p>
           </motion.div>
@@ -137,6 +140,7 @@ function Front({ labelled }: { labelled: boolean }) {
 
 /** Back — 1293:1421 */
 function Back() {
+  const { high } = useContrast() // high contrast: frame and snake in Black Tape, like the print
   const tips = [
     'Use open body language.',
     'Make strong eye contact.',
@@ -145,7 +149,7 @@ function Back() {
   ]
   return (
     <div
-      className="absolute inset-0 text-left text-commie-red"
+      className="on-paper absolute inset-0 text-left text-commie-red"
       style={{
         // Front outline, mirrored: trims the back art where it sticks out past it…
         maskImage: `url(${cardBackMask})`,
@@ -156,9 +160,9 @@ function Back() {
     >
       {/* …and this paper layer fills the slivers where the art falls short of it. */}
       <div className="absolute inset-0" style={{ background: BACK_PAPER }} />
-      <img src={cardBack} alt="" draggable={false} className="absolute inset-0 size-full object-contain select-none" />
+      <img src={high ? cardBackBlack : cardBack} alt="" draggable={false} className="absolute inset-0 size-full object-contain select-none" />
       {/* (Frame and title-panel lines are part of the card art.) */}
-      <img src={snakeRed} alt="" draggable={false} className="absolute top-[401px] left-[57px] h-[31.7px] w-[33.9px] -scale-y-100" />
+      <img src={high ? snakeBlack : snakeRed} alt="" draggable={false} className="absolute top-[401px] left-[57px] h-[31.7px] w-[33.9px] -scale-y-100" />
       <div className="trim-cap absolute top-[417.5px] left-[134px] w-[160px] -translate-y-1/2 font-lennon text-[18px] leading-none uppercase">
         <p>THE</p>
         <p>CHARMER</p>

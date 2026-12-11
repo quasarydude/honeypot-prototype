@@ -6,6 +6,7 @@ import { RoundStatus } from '../components/ask/RoundStatus.tsx'
 import { PutAwayButton, RaisedTacticIntro, TuckedTactic } from '../components/foil/TacticRaise.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
+import { useLiveRed } from '../components/contrast.tsx'
 
 /**
  * Round 2, roles reversed (Figma "Player 2 (Answer)", 97:9404): this time the player answers.
@@ -21,6 +22,7 @@ import { useMenu } from '../components/menu/Menu.tsx'
  */
 export function Answer() {
   const { open: openMenu } = useMenu()
+  const liveRed = useLiveRed()
   const [stage, setStage] = useState<'round' | 'answer'>('round')
   const [landed, setLanded] = useState(false) // the Answer card is down
   const [waiting, setWaiting] = useState(false)
@@ -80,7 +82,7 @@ export function Answer() {
           className="pointer-events-auto flex size-[52px] cursor-pointer items-center justify-center rounded-full"
           // Black Tape while it sits on the red round-start screen (as round 1).
           initial={false}
-          animate={{ color: stage === 'round' ? '#1b1b1b' : '#d70c3e' }}
+          animate={{ color: stage === 'round' ? '#1b1b1b' : liveRed }}
           transition={{ duration: 0.15, delay: stage === 'round' ? 0.25 : ROUND_START.exit - 0.12 }}
         >
           <MenuIcon />

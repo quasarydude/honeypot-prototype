@@ -5,8 +5,10 @@ import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
 import waitingPaper from '../../assets/ask/waiting-card.webp'
 import waitingMartini from '../../assets/ask/waiting-martini.webp'
+import { useContrast, useLiveRed } from '../contrast.tsx'
 import answerLips from '../../assets/ask/answer-lips.svg'
 import answerLie from '../../assets/ask/answer-lie.svg'
+import answerLieBeige from '../../assets/ask/answer-lie-beige.svg'
 
 /**
  * Ask card "Go-to move" (Figma Card/Ask/Go-to-move, in "Player 1 (Ask)" 1299:2113).
@@ -74,6 +76,9 @@ export function AskCard({
   /** The wait is over: called as the sweep starts. */
   onSweep?: () => void
 }) {
+  const liveRed = useLiveRed() // the Tap when complete label (Case File Beige in high contrast)
+  const { high } = useContrast() // tapped: fills beige rather than red
+  const onPaper = variant !== 'answer' // the question card is cream stock; the answer card is dark
   const x = useMotionValue(FROM.x)
   const y = useMotionValue(FROM.y)
   const z = useMotionValue(40)
@@ -163,7 +168,19 @@ export function AskCard({
           whileTap={{ scale: 0.96 }}
           // Tapped: fills Commie Red, label in Case File Beige (the red CTA).
           initial={false}
-          animate={cleared ? { backgroundColor: '#d70c3e', color: '#f0e1d4' } : { backgroundColor: 'rgba(215, 12, 62, 0)', color: '#d70c3e' }}
+          animate={
+            !high
+              ? cleared
+                ? { backgroundColor: '#d70c3e', color: '#f0e1d4' }
+                : { backgroundColor: 'rgba(215, 12, 62, 0)', color: liveRed }
+              : onPaper // high contrast, on the cream question card: Black Tape
+                ? cleared
+                  ? { backgroundColor: '#1b1b1b', color: '#f0e1d4' }
+                  : { backgroundColor: 'rgba(27, 27, 27, 0)', color: '#1b1b1b' }
+                : cleared // high contrast, on the dark card: Case File Beige
+                  ? { backgroundColor: '#f0e1d4', color: '#1b1b1b' }
+                  : { backgroundColor: 'rgba(240, 225, 212, 0)', color: liveRed }
+          }
           transition={{ duration: 0.12, ease: 'easeOut' }}
           className="relative flex w-full cursor-pointer items-center justify-center rounded-full border-3 border-commie-red p-[20px] font-display text-[16px] uppercase"
         >
@@ -205,7 +222,7 @@ export function AskCard({
           {completeButton}
         </Face>
         ) : (
-        <Face paper={askPaper} hidden={waiting}>
+        <Face paper={askPaper} hidden={waiting} onPaper>
         <div className="relative flex w-[250px] flex-1 flex-col items-center justify-between">
           {/* The conversation illustration. The drawing sits halfway between the card's top edge and
               the eyebrow. (The file is blank for 14px above the drawing at this size, hence the
@@ -271,6 +288,7 @@ function Face({
   paper,
   back = false,
   between = false,
+  onPaper = false,
   hidden,
   children,
 }: {
@@ -279,12 +297,14 @@ function Face({
   /** Its contents spread top to bottom (as Figma's justify-between) rather than 42px apart. */
   between?: boolean
   hidden: boolean
+  /** Cream card stock (the question card): its red print goes Black Tape in high contrast. */
+  onPaper?: boolean
   children: ReactNode
 }) {
   return (
     <div
       inert={hidden}
-      className={`absolute inset-0 flex flex-col items-center p-[42px] ${between ? 'justify-between' : 'gap-[42px]'} ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      className={`absolute inset-0 flex flex-col items-center p-[42px] ${onPaper ? 'on-paper' : ''} ${between ? 'justify-between' : 'gap-[42px]'} ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
       style={{
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
@@ -330,6 +350,7 @@ export function AskInstruction({ show, children }: { show: boolean; children: Re
  * (151 × 62). Figma's "Remember your tactic agent." under LIE is left off (user, 2026-12-09).
  */
 function AnswerFace() {
+  const { high } = useContrast() // LIE in Case File Beige in high contrast
   return (
     <>
       <div className="relative flex w-full flex-col items-center gap-[24px] p-[7px]">
@@ -340,7 +361,7 @@ function AnswerFace() {
           instructions are to;
         </p>
       </div>
-      <img src={answerLie} alt="Lie" draggable={false} className="relative h-[62px] w-[151.4px] select-none" />
+      <img src={high ? answerLieBeige : answerLie} alt="Lie" draggable={false} className="relative h-[62px] w-[151.4px] select-none" />
     </>
   )
 }

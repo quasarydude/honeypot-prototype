@@ -7,6 +7,7 @@ import { Splash } from './screens/Splash.tsx'
 import { Assess } from './screens/Assess.tsx'
 import { Answer } from './screens/Answer.tsx'
 import { Menu, MenuProvider } from './components/menu/Menu.tsx'
+import { ContrastProvider } from './components/contrast.tsx'
 
 // Screens are addressed by the URL hash (#booklet), so any screen can be linked directly.
 const readScreen = () => location.hash.replace('#', '') || 'intro'
@@ -25,6 +26,7 @@ export default function App() {
 
   return (
     <DeviceFrame>
+      <ContrastProvider>
       <MenuProvider open={() => setMenu(true)}>
       {screen === 'booklet' ? (
         // Accept mission turns the booklet to the tactic page, then hands over to the foil
@@ -49,6 +51,7 @@ export default function App() {
       {/* Over every screen: opened by any screen's menu button. */}
       <Menu isOpen={menu} onClose={() => setMenu(false)} />
       </MenuProvider>
+      </ContrastProvider>
     </DeviceFrame>
   )
 }

@@ -16,7 +16,7 @@ export function Paper({ side, children }: { side: 'left' | 'right'; children?: R
   const shade = 'rgba(60,20,20,0.28)'
   return (
     <div
-      className="relative size-full overflow-hidden"
+      className="on-paper relative size-full overflow-hidden"
       style={{
         width: PAGE_W,
         height: PAGE_H,

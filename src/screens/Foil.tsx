@@ -23,6 +23,7 @@ import {
 import { AskCard, AskInstruction } from "../components/ask/AskCard.tsx";
 import { RoundStatus } from "../components/ask/RoundStatus.tsx";
 import { ROUND_START, RoundStart } from "../components/ask/RoundStart.tsx";
+import { useLiveRed } from "../components/contrast.tsx";
 
 /**
  * Figma: "Agency Player 1" (869:83376) → torn state "Agency Player 2" (1135:10042).
@@ -70,6 +71,7 @@ const CLOSE = {
 
 export function Foil() {
   const { open: openMenu } = useMenu();
+  const liveRed = useLiveRed();
   const [turned, setTurned] = useState(false); // page turned to "Flip the card…"; card interactive
   const [packLanded, setPackLanded] = useState(false); // foil pack has dropped and settled
   // Card showing its back: it's lifted toward the camera and the page behind dims (no blur).
@@ -358,7 +360,7 @@ export function Foil() {
           className="pointer-events-auto flex size-[52px] cursor-pointer items-center justify-center rounded-full"
           // Black Tape while it sits on the red round-start screen (as in 1302:2559).
           initial={false}
-          animate={{ color: stage === "round" ? "#1b1b1b" : "#d70c3e" }}
+          animate={{ color: stage === "round" ? "#1b1b1b" : liveRed }}
           // Turns as the first brush pass reaches the top-right, and back once the rewind has
           // lifted the red off the top (it rewinds bottom-up, so the top clears last).
           transition={{ duration: 0.15, delay: stage === "round" ? 0.25 : ROUND_START.exit - 0.12 }}

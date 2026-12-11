@@ -1,9 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import logo from '../../assets/mnst-logo.svg'
+import logoBeige from '../../assets/mnst-logo-beige.svg'
 import { CloseIcon } from '../Icons.tsx'
 import { Redact } from '../Redact.tsx'
 import { ScribbleLayer } from '../ScribbleLayer.tsx'
+import { Accessibility } from './Accessibility.tsx'
+import { LIVE, useContrast } from '../contrast.tsx'
 
 /**
  * Menu (Figma 129:689): Black Tape, the four sections in Commie Red Dreamboat down the middle,
@@ -35,6 +38,8 @@ if (typeof document !== 'undefined') document.fonts.load('18px "TAY Dreamboat"')
 // Decoded ahead, so the painted menu never waits on it.
 const logoImage = new Image()
 logoImage.src = logo
+const logoBeigeImage = new Image() // high contrast
+logoBeigeImage.src = logoBeige
 
 export function Menu({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   return <AnimatePresence>{isOpen && <MenuPanel key="menu" onClose={onClose} />}</AnimatePresence>
@@ -48,6 +53,7 @@ function quitGame() {
 function MenuPanel({ onClose }: { onClose: () => void }) {
   const sectionRef = useRef<HTMLElement>(null)
   const logoRef = useRef<HTMLImageElement>(null)
+  const { high } = useContrast() // the logo goes beige in high contrast
   const closeRef = useRef<SVGSVGElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const rows = useRef<number[]>([]) // each item's bottom edge (layer px)
@@ -56,6 +62,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
   // exactly where the marker has been. Once painted, the live (tappable) menu takes its place,
   // laid out in the same spot, so the swap can't be seen.
   const [painted, setPainted] = useState(false)
+  const [accessibility, setAccessibility] = useState(false) // the Accessibility screen, over the menu
 
   return (
     <section ref={sectionRef} aria-label="Menu" className="absolute inset-0 z-40">
@@ -82,15 +89,16 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
           ctx.save()
           ctx.translate(x.x, x.y)
           ctx.scale(x.w / 24, x.h / 24)
-          ctx.strokeStyle = RED
+          ctx.strokeStyle = document.documentElement.classList.contains('hc') ? LIVE.beige : RED
           ctx.lineWidth = 2
           ctx.lineCap = 'round'
           ctx.stroke(new Path2D(CLOSE_PATH))
           ctx.restore()
           rows.current = Array.from(listRef.current!.children).map((li) => at(li).y + at(li).h)
           // The logo.
-          await logoImage.decode().catch(() => undefined)
-          ctx.drawImage(logoImage, logoBox.x, logoBox.y, logoBox.w, logoBox.h)
+          const mark = document.documentElement.classList.contains('hc') ? logoBeigeImage : logoImage
+          await mark.decode().catch(() => undefined)
+          ctx.drawImage(mark, logoBox.x, logoBox.y, logoBox.w, logoBox.h)
         }}
         draw={0.7} // quicker than the house scribble (0.95s), so the menu is readable sooner
         onReach={(y) => setPassed(rows.current.filter((bottom) => bottom <= y).length)}
@@ -132,7 +140,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 className="block w-full cursor-pointer uppercase"
-                onClick={item === 'Quit game' ? quitGame : undefined}
+                onClick={item === 'Quit game' ? quitGame : item === 'Accessibility' ? () => setAccessibility(true) : undefined}
               >
                 <Redact as="span" className="trim-cap block leading-none" start={i < passed} delay={UNREDACT} ignoreView>
                   {item}
@@ -147,13 +155,15 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
           <img
             ref={logoRef}
             data-keep
-            src={logo}
+            src={high ? logoBeige : logo}
             alt="Make No Small Things"
             draggable={false}
             className="h-[69.405px] w-[106px] select-none"
           />
         </div>
       </motion.div>
+
+      <AnimatePresence>{accessibility && <Accessibility onClose={() => setAccessibility(false)} />}</AnimatePresence>
     </section>
   )
 }

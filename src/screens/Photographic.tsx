@@ -50,11 +50,14 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
         aria-hidden
         decoding="async"
         fetchPriority="high"
-        className="pointer-events-none absolute inset-0 size-full object-cover"
+        // Raised (taller than the screen, top above it) so the lips sit level with the HONEYPOT logo.
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+165px)] w-full object-cover"
         initial={{ scale: 1.12 }}
         animate={play ? { scale: 1 } : undefined}
         transition={{ duration: 2.6, ease }}
       />
+      {/* Scrim: Black Tape at 66%, multiplied, over the photo, so the type reads; still, under the grain. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-black-tape/66 mix-blend-multiply" />
       <Grain />
 
       {/* Menu (129:235) */}

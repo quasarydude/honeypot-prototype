@@ -86,3 +86,38 @@
     transform: translateY(0.135em);
   }
 }
+
+/* High contrast (Accessibility screen, contrast.tsx): live Commie Red text → Case File Beige. */
+html.hc body {
+  color: var(--color-case-file-beige);
+}
+html.hc .text-commie-red,
+html.hc [class*='text-commie-red/'] {
+  color: var(--color-case-file-beige) !important;
+}
+/* …except text printed on cream paper or card stock (`on-paper`): that goes Black Tape. */
+html.hc .on-paper.text-commie-red,
+html.hc .on-paper .text-commie-red,
+html.hc .on-paper [class*='text-commie-red/'] {
+  color: var(--color-black-tape) !important;
+}
+/* Cream stock whose print inherits the red (the question card) goes Black Tape too. */
+html.hc .on-paper {
+  color: var(--color-black-tape);
+}
+/* Buttons: red fills and outlines go Case File Beige; a filled button's label goes Black Tape. */
+html.hc button.bg-commie-red {
+  background-color: var(--color-case-file-beige) !important;
+  color: var(--color-black-tape) !important;
+}
+html.hc button.border-commie-red {
+  border-color: var(--color-case-file-beige) !important;
+}
+/* Other red marks that go beige (the handbook's page dots). */
+html.hc .hc-beige {
+  background-color: var(--color-case-file-beige) !important;
+}
+/* Buttons printed on cream card stock: Black Tape outline, and a Black Tape fill when tapped. */
+html.hc .on-paper button.border-commie-red {
+  border-color: var(--color-black-tape) !important;
+}
