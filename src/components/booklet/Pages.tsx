@@ -13,6 +13,7 @@ const RADIUS = 18 // the pages' rounded outer corners
 /** A blank sheet. `side` is which side of the spread it sits on, for the rounded outer corners. */
 export function Paper({ side, children }: { side: 'left' | 'right'; children?: ReactNode }) {
   const r = side === 'right' ? `0 ${RADIUS}px ${RADIUS}px 0` : `${RADIUS}px 0 0 ${RADIUS}px`
+  const shade = 'rgba(60,20,20,0.28)'
   return (
     <div
       className="relative size-full overflow-hidden"
@@ -23,10 +24,7 @@ export function Paper({ side, children }: { side: 'left' | 'right'; children?: R
         backgroundImage: `url(${paper})`,
         backgroundSize: '100% 100%',
         // Gutter shading: paper darkens slightly into the spine.
-        boxShadow:
-          side === 'right'
-            ? 'inset 18px 0 24px -16px rgba(60,20,20,0.28)'
-            : 'inset -18px 0 24px -16px rgba(60,20,20,0.28)',
+        boxShadow: side === 'right' ? `inset 18px 0 24px -16px ${shade}` : `inset -18px 0 24px -16px ${shade}`,
       }}
     >
       {children}
@@ -66,15 +64,15 @@ const PHOTO_SCALE = COVER_W / (800 - 10 * 2)
 const PHOTO = { w: 800 * PHOTO_SCALE, h: 1289 * PHOTO_SCALE }
 const COVER_RADIUS = 34
 
-/** The cover. `children` go over the photo (the blind shadows). */
-export function CoverFront({ children }: { children?: ReactNode }) {
+/** The cover: the handbook's by default, or another photo of the same booklet (`src`). */
+export function CoverFront({ src = cover, children }: { src?: string; children?: ReactNode }) {
   return (
     <div
       className="relative overflow-hidden"
       style={{ width: COVER_W, height: COVER_H, borderRadius: `0 ${COVER_RADIUS}px ${COVER_RADIUS}px 0` }}
     >
       <img
-        src={cover}
+        src={src}
         alt=""
         draggable={false}
         className="absolute max-w-none select-none"

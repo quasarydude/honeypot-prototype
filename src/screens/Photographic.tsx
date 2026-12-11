@@ -21,11 +21,11 @@ const ease = [0.22, 1, 0.36, 1] as const
 //   2. body copy, after a short pause
 // Once every line is revealed, the CTAs rise into place (they are never redacted).
 const T = {
-  dating: 0.8,
-  spies: 0.92,
-  copy: 1.35,
+  dating: 0.5,
+  spies: 0.62,
+  copy: 1.05,
   copyLines: 0.16, // pause between each line of the body copy
-  ctas: 2.0, // after the last body line (1.35 + 2 × 0.16 + 0.26 ≈ 1.93)
+  ctas: 1.7, // after the last body line (1.05 + 2 × 0.16 + 0.26 ≈ 1.63)
 }
 
 const fadeUp: Variants = {

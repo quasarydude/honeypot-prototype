@@ -4,7 +4,7 @@ import { CARD_H, CARD_W, TacticCard } from './TacticCard.tsx'
 
 /**
  * Raised tactic card (159:598): intro text in the top band (Frame 88: y 42–206, centred), set as
- * the Ask screen's "Slip this question…" (14px, centred, 280px wide), plain text (user,
+ * the Ask screen's "Slip this question…" (15px, centred, 280px wide), plain text (user,
  * 2026-11-25); fades away when the card goes back down. `opens` gives each raise a fresh fade.
  */
 export function RaisedTacticIntro({ raised, opens }: { raised: boolean; opens: number }) {
@@ -19,7 +19,7 @@ export function RaisedTacticIntro({ raised, opens }: { raised: boolean; opens: n
           animate={{ opacity: 1, transition: { duration: 0.4, delay: 0.35 } }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
         >
-          <p className="trim-cap w-[280px] text-center font-serif text-[14px] leading-[1.3] font-semibold text-balance text-case-file-beige">
+          <p className="trim-cap w-[280px] text-center font-serif text-[15px] leading-[1.3] font-semibold text-balance text-case-file-beige">
             Use your tactics in conversation, when you’re drawing out intel, or even when things drift a little… deeper.
           </p>
         </motion.div>

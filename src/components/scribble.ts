@@ -14,6 +14,9 @@ export const BRUSH_TIP: string | null = null
 export const SLICES = 15
 export const DRAW = 0.95 // s: painting it on
 export const ERASE = 0.7 // s: wiping it off
+// The scribble's passes are turned this far (degrees; negative = anticlockwise, rising to the right) across the screen.
+export const TURN = -9
+
 export const EASE_IN = [0.42, 0, 0.88, 0.55] as const // gathers pace towards the bottom
 export const EASE_OUT = [0.12, 0.45, 0.58, 1] as const // EASE_IN played backwards: for the rewind
 
@@ -68,9 +71,23 @@ export function snake(w: number, h: number, reach: number): Pt[] {
  * `keep` rows (e.g. lines of text, [top, bottom] in px), so a sliver never cuts through them.
  */
 export function scribbleStamps(w: number, h: number, keep: [number, number][] = []) {
-  const band = h / SLICES
+  // The passes are turned TURN° about the screen's centre, so they're laid out over the larger
+  // area the turned screen needs (plus a pass top and bottom), then turned into place.
+  const a = (TURN * Math.PI) / 180
+  const [c, sn] = [Math.cos(a), Math.sin(a)]
+  const [ac, as] = [Math.abs(c), Math.abs(sn)]
+  const H0 = w * as + h * ac
+  const H = H0 + (2 * H0) / SLICES
+  const band = H / SLICES
+  // The turned screen just touches the turned area's sides at its corners, so the passes run a
+  // couple of passes' width further each side: every turn of the hand happens well off-screen.
+  const W = w * ac + h * as + band * 4
   const brush = brushFor(band)
-  const stamps = layStamps(snake(w, h, brush.size / 2 + 10), brush)
+  const path = snake(W, H, brush.size / 2 + 10).map(({ x, y }) => {
+    const [dx, dy] = [x - W / 2, y - H / 2]
+    return { x: w / 2 + dx * c - dy * sn, y: h / 2 + dx * sn + dy * c }
+  })
+  const stamps = layStamps(path, brush)
   const rows: [number, number][] = [[-band, band], [h - band, h + band], ...keep.map(([a, b]): [number, number] => [a - band * 0.6, b + band * 0.6])]
   for (const s of stamps) if (rows.some(([a, b]) => s.y >= a && s.y <= b)) s.size *= 1.4
   return stamps

@@ -1,7 +1,7 @@
 import { animate, usePresence } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { drawStamps, type Stamp } from './ask/brush.ts'
-import { DRAW, EASE_IN, EASE_OUT, ERASE, REWIND, asEraser, eraserTip, loadTip, rhythm, scribbleStamps, stampsAt } from './scribble.ts'
+import { DRAW, EASE_IN, EASE_OUT, ERASE, REWIND, TURN, asEraser, eraserTip, loadTip, rhythm, scribbleStamps, stampsAt } from './scribble.ts'
 
 /**
  * Copy text onto a canvas glyph by glyph, exactly where the HTML elements marked `data-ink`
@@ -44,6 +44,7 @@ export function ScribbleLayer({
   keep,
   onPainted,
   onReach,
+  draw = DRAW,
   className = '',
   children,
 }: {
@@ -59,6 +60,8 @@ export function ScribbleLayer({
    * Anything above it has been crossed by a full pass, so it's painted edge to edge.
    */
   onReach?: (y: number) => void
+  /** Seconds to paint it on (default: the house DRAW). */
+  draw?: number
   /** Rows (top, bottom in layer px) the brush must cover solidly, e.g. where text sits. */
   keep?: () => [number, number][]
   className?: string
@@ -138,15 +141,18 @@ export function ScribbleLayer({
     const p = paint.current!
     let done = 0
     let reach = 0
+    // The passes are tilted (TURN), so a pass's far end is this much higher than its low end:
+    // only rows above the lowest point by this much have been crossed edge to edge.
+    const tilt = paint.current!.view.canvas.width / p.scale * Math.abs(Math.tan((TURN * Math.PI) / 180))
     const run = animate(0, 1, {
-      duration: DRAW,
+      duration: draw,
       ease: EASE_IN,
       onUpdate: (v) => {
         const upTo = stampsAt(p.times, v)
         drawStamps(p.mask, p.tip, p.stamps, done, upTo, p.scale)
         if (onReach) {
           for (let i = done; i < upTo; i++) reach = Math.max(reach, p.stamps[i].y)
-          onReach(reach)
+          onReach(reach - tilt)
         }
         done = upTo
         composite()

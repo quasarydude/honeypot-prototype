@@ -234,7 +234,7 @@ export function AskCard({
             src={waitingMartini}
             alt=""
             draggable={false}
-            className="absolute top-1/2 left-1/2 h-[170px] w-[107.4px] -translate-x-1/2 -translate-y-1/2 select-none"
+            className="absolute top-1/2 left-1/2 h-[170px] w-[107.7px] -translate-x-1/2 -translate-y-1/2 select-none"
           />
           <motion.button
             type="button"
@@ -319,7 +319,7 @@ export function AskInstruction({ show, children }: { show: boolean; children: Re
       transition={show ? { duration: 0.4, delay: 0.35 } : { duration: 0.25 }}
       aria-hidden={!show}
     >
-      <p className="trim-cap w-[280px] text-center font-serif text-[14px] leading-[1.3] font-semibold text-balance">{children}</p>
+      <p className="trim-cap w-[280px] text-center font-serif text-[15px] leading-[1.3] font-semibold text-balance">{children}</p>
     </motion.div>
   )
 }

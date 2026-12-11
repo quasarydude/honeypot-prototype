@@ -66,7 +66,8 @@ const COVER_BEAT = BLINDS.delay + BLINDS.coverLag + BLINDS.duration + 0.35
 
 // Swiping between mission pages.
 // Accept mission: the remaining pages turn over, a beat, then the foil pack falls (≈0.58s in all).
-const ACCEPT = { turn: 0.45, pause: 0.13 }
+// Accept mission → the foil screen (from page 1: 2 × stagger + turn + pause ≈ 0.62s; was 0.82s).
+const ACCEPT = { turn: 0.38, pause: 0.08, stagger: 0.08 }
 const SWIPE = {
   distance: 280, // px of drag for a full page turn
   commit: 0.22, // fraction of `distance` (~60px) past which letting go turns the page
@@ -78,9 +79,9 @@ const SWIPE = {
 
 /**
  * Mission pages: a large pencil illustration, the copy under it, and BURN AFTER READING.
- *   Page 1: "Player 1 Accept (One)" (1121:9163): illustration at the top, copy at the foot.
- *   Page 2: "Player 1 Accept (Two)" (1135:9538): illustration and copy together, centred.
- *   Page 3: "Player 1 Accept (Three)" (1135:9578): as page 2.
+ *   Every page is laid out as "Player 1 Accept (One)" (1121:9163): the illustration at the top,
+ *   the copy at the foot, so the art and the copy's last baseline sit at the same height on all
+ *   three pages (Figma centres pages 2 and 3, which left page 3's copy higher than the others').
  * Copy comes in groups. `display` lines are TAY Dreamboat 24 (the big words), `serif` lines
  * Prelom SemiBold at `size`. Every line is trimmed to its capitals and baseline, and the lines
  * are LINE_GAP apart (baseline to the next line's capitals), so the spacing is the same whichever
@@ -109,14 +110,15 @@ const MISSIONS: Mission[] = [
     art: operative,
     artWidth: 254, // the wrist runs to the edge: shown whole
     layout: 'spread',
-    width: 213,
+    width: 274,
     tracking: 0.6,
-    groups: [[serif('A known'), display('OPERATIVE'), serif('has taken a keen'), serif('interest in you.')]],
+    // The serif at 24, as the other two pages'.
+    groups: [[serif('A known', 24), display('OPERATIVE'), serif('has taken a keen', 24), serif('interest in you.', 24)]],
   },
   {
     art: charm,
     artWidth: 254, // the two hands run edge to edge: shown whole
-    layout: 'centred',
+    layout: 'spread',
     width: 274,
     tracking: 0.48,
     groups: [
@@ -127,7 +129,7 @@ const MISSIONS: Mission[] = [
   {
     art: conversation,
     artWidth: 254, // the drawing runs edge to edge: shown whole
-    layout: 'centred',
+    layout: 'spread',
     width: 310,
     tracking: 0.6,
     groups: [[display('CONVERSATION'), serif('is your greatest', 24), serif('weapon.', 24)]],
@@ -374,7 +376,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
     const remaining = MISSIONS.map((_, i) => i).filter((i) => i >= active)
     await Promise.all(
       remaining.map((page, n) =>
-        new Promise((r) => setTimeout(r, n * 120)).then(() => turnLeaf(missionLeaf(page), 1, ACCEPT.turn, SWIPE.bend)),
+        new Promise((r) => setTimeout(r, n * ACCEPT.stagger * 1000)).then(() => turnLeaf(missionLeaf(page), 1, ACCEPT.turn, SWIPE.bend)),
       ),
     )
     // A brief beat for the landing wobble, then the foil screen takes over from this exact frame
@@ -589,15 +591,8 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
               </div>
             ))}
           </div>
-          <Redact
-            as="p"
-            className="w-[213px] font-display text-[6px] leading-[1.3] tracking-[0.12px] uppercase"
-            start={start}
-            delay={order++ * 0.12}
-            ignoreView
-          >
-            Burn after reading
-          </Redact>
+          {/* Printed plainly: never redacted. */}
+          <p className="w-[213px] font-display text-[6px] leading-[1.3] tracking-[0.12px] uppercase">Burn after reading</p>
         </div>
       </div>
       {curl && <PageCurl size={curl} />}

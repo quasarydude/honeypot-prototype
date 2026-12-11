@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import paper from '../assets/booklet/paper.jpg'
 import topSecret from '../assets/assess/top-secret.png'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
-import { Paper, SpineGutter } from '../components/booklet/Pages.tsx'
+import { CoverFront, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
+import fieldTestCover from '../assets/assess/cover-field-test.webp'
 import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
 import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { MenuIcon } from '../components/Icons.tsx'
@@ -24,7 +25,7 @@ import { ResultCard, preloadResultCards, type Result } from '../components/asses
  * opens (like the booklet's pages): a TOP SECRET stamp, the question (under its marker bars,
  * unredacted once the book is open) and three answers.
  *
- * The cover is a plain black placeholder for now; the user is designing it.
+ * The cover is the Field Test booklet (Honeypot/_assets/cover_fieldtest.png).
  */
 
 // For now the truth is the right answer (user, 2026-11-28); half-truth isn't wired up yet.
@@ -41,28 +42,9 @@ const COVER_BEAT = 0.7 // s on the closed cover before it opens
 const LEAF_GAP = 0.8 // px between stacked leaves
 const ease = [0.22, 1, 0.36, 1] as const
 
-/** Placeholder cover: black board with a soft sheen and a crisp edge, so it reads on the table. */
+/** The Field Test cover (Honeypot/_assets/cover_fieldtest.png): a black booklet, cropped as the handbook's. */
 function BlackCover() {
-  return (
-    <div
-      className="relative"
-      style={{
-        width: COVER_W,
-        height: COVER_H,
-        borderRadius: '0 24px 24px 0',
-        background: 'linear-gradient(140deg, #2c2a2a 0%, #1f1d1d 40%, #171616 100%)',
-        boxShadow: 'inset 0 0 0 1.5px rgba(255, 255, 255, 0.07), inset 16px 0 20px -14px rgba(0, 0, 0, 0.7)',
-      }}
-    >
-      {/* Its title, one word to a line, centred on the cover (printed, so never redacted). The
-          left padding matches the tracking after each last letter, so the words centre by their ink. */}
-      <p className="absolute inset-0 flex flex-col items-center justify-center pl-[0.08em] text-center font-dreamboat text-[30px] leading-[1.15] tracking-[0.08em] text-commie-red uppercase">
-        <span>Field</span>
-        <span>Test</span>
-        <span>WIP</span>
-      </p>
-    </div>
-  )
+  return <CoverFront src={fieldTestCover} />
 }
 
 /** Inside of the black cover. */
@@ -72,7 +54,7 @@ function BlackCoverInside() {
       style={{
         width: COVER_W,
         height: COVER_H,
-        borderRadius: '24px 0 0 24px',
+        borderRadius: '34px 0 0 34px', // as the cover's corners
         background: 'radial-gradient(120% 90% at 30% 40%, #232121 0%, #181717 70%)',
         boxShadow: 'inset -14px 0 22px -14px rgba(0, 0, 0, 0.6)',
       }}
@@ -119,7 +101,7 @@ export function Assess() {
       return img.decode().catch(() => undefined)
     }
     ;(async () => {
-      await Promise.all([document.fonts.ready, decode(paper), ...RIFFLE_ART.map(decode)])
+      await Promise.all([document.fonts.ready, decode(paper), decode(fieldTestCover), ...RIFFLE_ART.map(decode)])
       if (cancelled) return
 
       // 1. Drops in from above, slightly askew; one edge hits the table first, a small bounce.

@@ -92,6 +92,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
           await logoImage.decode().catch(() => undefined)
           ctx.drawImage(logoImage, logoBox.x, logoBox.y, logoBox.w, logoBox.h)
         }}
+        draw={0.7} // quicker than the house scribble (0.95s), so the menu is readable sooner
         onReach={(y) => setPassed(rows.current.filter((bottom) => bottom <= y).length)}
         onPainted={() => setPainted(true)}
       />
