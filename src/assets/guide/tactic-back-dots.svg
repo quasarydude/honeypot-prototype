@@ -1,0 +1,42 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="121.549" height="75.6237" viewBox="0 0 121.549 75.6237" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Frame 228">
+<g id="Vector 58" filter="url(#filter0_g_1454_4231)">
+<path d="M0.459253 1.07159H1.06241M121.09 1.07159H120.487M5.88762 1.07159H7.09393M11.9191 1.07159H13.1255M17.9507 1.07159H19.157M23.9822 1.07159H25.1885M30.0137 1.07159H31.22M36.0452 1.07159H37.2515M42.0768 1.07159H43.2831M48.1083 1.07159H49.3146M54.1398 1.07159H55.3461M60.1713 1.07159H61.3776M66.2029 1.07159H67.4092M72.2344 1.07159H73.4407M78.2659 1.07159H79.4722M84.2974 1.07159H85.5037M90.329 1.07159H91.5353M96.3605 1.07159H97.5668M102.392 1.07159H103.598M108.424 1.07159H109.63M114.455 1.07159H115.661" stroke-width="1.22467" stroke="#D70C3E"/>
+</g>
+<g id="Vector 59" filter="url(#filter1_g_1454_4231)">
+<path d="M0.459253 37.8118H1.06241M121.09 37.8118H120.487M5.88762 37.8118H7.09393M11.9191 37.8118H13.1255M17.9507 37.8118H19.157M23.9822 37.8118H25.1885M30.0137 37.8118H31.22M36.0452 37.8118H37.2515M42.0768 37.8118H43.2831M48.1083 37.8118H49.3146M54.1398 37.8118H55.3461M60.1713 37.8118H61.3776M66.2029 37.8118H67.4092M72.2344 37.8118H73.4407M78.2659 37.8118H79.4722M84.2974 37.8118H85.5037M90.329 37.8118H91.5353M96.3605 37.8118H97.5668M102.392 37.8118H103.598M108.424 37.8118H109.63M114.455 37.8118H115.661" stroke-width="1.22467" stroke="#D70C3E"/>
+</g>
+<g id="Vector 60" filter="url(#filter2_g_1454_4231)">
+<path d="M0.459253 74.5521H1.06241M121.09 74.5521H120.487M5.88762 74.5521H7.09393M11.9191 74.5521H13.1255M17.9507 74.5521H19.157M23.9822 74.5521H25.1885M30.0137 74.5521H31.22M36.0452 74.5521H37.2515M42.0768 74.5521H43.2831M48.1083 74.5521H49.3146M54.1398 74.5521H55.3461M60.1713 74.5521H61.3776M66.2029 74.5521H67.4092M72.2344 74.5521H73.4407M78.2659 74.5521H79.4722M84.2974 74.5521H85.5037M90.329 74.5521H91.5353M96.3605 74.5521H97.5668M102.392 74.5521H103.598M108.424 74.5521H109.63M114.455 74.5521H115.661" stroke-width="1.22467" stroke="#D70C3E"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_g_1454_4231" x="0" y="5.96046e-08" width="121.549" height="2.14318" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.99900001287460327 0.99900001287460327" numOctaves="3" seed="3367" />
+<feDisplacementMap in="shape" scale="0.91850602626800537" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect1_texture_1454_4231">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+</filter>
+<filter id="filter1_g_1454_4231" x="0" y="36.7402" width="121.549" height="2.14318" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.99900001287460327 0.99900001287460327" numOctaves="3" seed="3367" />
+<feDisplacementMap in="shape" scale="0.91850602626800537" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect1_texture_1454_4231">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+</filter>
+<filter id="filter2_g_1454_4231" x="0" y="73.4805" width="121.549" height="2.14318" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feTurbulence type="fractalNoise" baseFrequency="0.99900001287460327 0.99900001287460327" numOctaves="3" seed="3367" />
+<feDisplacementMap in="shape" scale="0.91850602626800537" xChannelSelector="R" yChannelSelector="G" result="displacedImage" width="100%" height="100%" />
+<feMerge result="effect1_texture_1454_4231">
+<feMergeNode in="displacedImage"/>
+</feMerge>
+</filter>
+</defs>
+</svg>

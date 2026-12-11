@@ -19,7 +19,7 @@ export function RaisedTacticIntro({ raised, opens }: { raised: boolean; opens: n
           animate={{ opacity: 1, transition: { duration: 0.4, delay: 0.35 } }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
         >
-          <p className="trim-cap w-[280px] text-center font-serif text-[15px] leading-[1.3] font-semibold text-balance text-case-file-beige">
+          <p className="trim-cap w-[280px] text-center font-serif text-[15px] leading-[1.3] font-semibold text-balance text-charcoal">
             Use your tactics in conversation, when you’re drawing out intel, or even when things drift a little… deeper.
           </p>
         </motion.div>
@@ -100,8 +100,17 @@ export function TuckedTactic({
       : { x: tucked.x, y: tucked.y + TUCK.out }
   const x = useMotionValue(place.x)
   const y = useMotionValue(place.y)
+  const placed = useRef(false)
   useEffect(() => {
     if (!screenH) return
+    // The first real place (once the screen is measured) is taken at once: animating there from
+    // the unmeasured guess slid the card across the screen as round 2 opened.
+    if (!placed.current) {
+      placed.current = true
+      x.set(place.x)
+      y.set(place.y)
+      return
+    }
     setResting(false)
     const ease = raised || resting ? ([0.4, 0, 0.2, 1] as const) : ([0.6, 0, 0.2, 1] as const)
     animate(x, place.x, { duration: 0.6, ease })

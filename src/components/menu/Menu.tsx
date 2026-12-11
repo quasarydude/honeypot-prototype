@@ -6,6 +6,7 @@ import { CloseIcon } from '../Icons.tsx'
 import { Redact } from '../Redact.tsx'
 import { ScribbleLayer } from '../ScribbleLayer.tsx'
 import { Accessibility } from './Accessibility.tsx'
+import { OperationsGuide } from './OperationsGuide.tsx'
 import { LIVE, useContrast } from '../contrast.tsx'
 
 /**
@@ -63,6 +64,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
   // laid out in the same spot, so the swap can't be seen.
   const [painted, setPainted] = useState(false)
   const [accessibility, setAccessibility] = useState(false) // the Accessibility screen, over the menu
+  const [guide, setGuide] = useState(false) // the Operations guide, over the menu
 
   return (
     <section ref={sectionRef} aria-label="Menu" className="absolute inset-0 z-40">
@@ -140,7 +142,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 className="block w-full cursor-pointer uppercase"
-                onClick={item === 'Quit game' ? quitGame : item === 'Accessibility' ? () => setAccessibility(true) : undefined}
+                onClick={item === 'Quit game' ? quitGame : item === 'Accessibility' ? () => setAccessibility(true) : item === 'Operations guide' ? () => setGuide(true) : undefined}
               >
                 <Redact as="span" className="trim-cap block leading-none" start={i < passed} delay={UNREDACT} ignoreView>
                   {item}
@@ -164,6 +166,7 @@ function MenuPanel({ onClose }: { onClose: () => void }) {
       </motion.div>
 
       <AnimatePresence>{accessibility && <Accessibility onClose={() => setAccessibility(false)} />}</AnimatePresence>
+      <AnimatePresence>{guide && <OperationsGuide onClose={() => setGuide(false)} />}</AnimatePresence>
     </section>
   )
 }

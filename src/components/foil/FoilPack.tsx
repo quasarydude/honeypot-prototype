@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from 'react'
 import packImg from '../../assets/foil/pack.webp'
 import crinkleImg from '../../assets/foil/crinkle.webp'
 import swipeToTear from '../../assets/foil/swipe-to-tear.svg'
+import swipeToTearBlack from '../../assets/foil/swipe-to-tear-black.svg'
+import { useContrast } from '../contrast.tsx'
 import { CARD_H, CARD_SHAPE, CARD_W, TacticCard } from './TacticCard.tsx'
 import {
   add,
@@ -744,9 +746,10 @@ function Sheen({ transform }: { transform: ReturnType<typeof useMotionTemplate> 
  */
 const HINT = 92
 function TearHint({ visible }: { visible: boolean }) {
+  const { high } = useContrast() // Black Tape in high contrast, like the page's print
   return (
     <motion.img
-      src={swipeToTear}
+      src={high ? swipeToTearBlack : swipeToTear}
       alt="Swipe to tear"
       draggable={false}
       className="pointer-events-none absolute select-none"

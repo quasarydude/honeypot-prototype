@@ -568,6 +568,9 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 }
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
+/** The mission illustrations' size, as a share of their Figma size. */
+const ART_SCALE = 0.85
+
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
@@ -581,7 +584,16 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
         style={{ height: spread ? 514 : 566 }}
       >
         {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
-        <img src={(high && mission.artHigh) || mission.art} alt="" draggable={false} className="h-[339px] shrink-0 object-cover select-none" style={{ width: mission.artWidth ?? 212 }} />
+        {/* Drawn at 85% (user, 2026-12-12), centred in its original 339px band so the copy stays put. */}
+        <div className="flex h-[339px] shrink-0 items-center justify-center">
+          <img
+            src={(high && mission.artHigh) || mission.art}
+            alt=""
+            draggable={false}
+            className="shrink-0 object-cover select-none"
+            style={{ width: (mission.artWidth ?? 212) * ART_SCALE, height: 339 * ART_SCALE }}
+          />
+        </div>
         <div className="flex flex-col items-center gap-[30px] text-center text-commie-red">
           <div className="flex flex-col items-center" style={{ width: mission.width, gap: mission.gap ?? LINE_GAP, letterSpacing: mission.tracking }}>
             {mission.groups.map((group, g) => (

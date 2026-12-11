@@ -7,6 +7,7 @@ import waitingPaper from '../../assets/ask/waiting-card.webp'
 import waitingMartini from '../../assets/ask/waiting-martini.webp'
 import { useContrast, useLiveRed } from '../contrast.tsx'
 import answerLips from '../../assets/ask/answer-lips.svg'
+import answerLipsBeige from '../../assets/ask/answer-lips-beige.svg'
 import answerLie from '../../assets/ask/answer-lie.svg'
 import answerLieBeige from '../../assets/ask/answer-lie-beige.svg'
 
@@ -217,7 +218,7 @@ export function AskCard({
       >
         <motion.div className="absolute inset-0" style={{ rotateY: turn, transformStyle: 'preserve-3d' }}>
         {variant === 'answer' ? (
-        <Face paper={waitingPaper} hidden={waiting} between>
+        <Face paper={waitingPaper} hidden={waiting}>
           <AnswerFace />
           {completeButton}
         </Face>
@@ -332,7 +333,7 @@ function Face({
 export function AskInstruction({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
-      className="pointer-events-none absolute inset-x-0 flex items-center justify-center px-4 text-case-file-beige"
+      className="pointer-events-none absolute inset-x-0 flex items-center justify-center px-4 text-charcoal"
       style={{ top: `calc(50% + ${H / 2}px + ${LIFT})`, bottom: TACTIC_PEEK }}
       initial={{ opacity: 0 }}
       animate={{ opacity: show ? 1 : 0 }}
@@ -350,18 +351,22 @@ export function AskInstruction({ show, children }: { show: boolean; children: Re
  * (151 × 62). Figma's "Remember your tactic agent." under LIE is left off (user, 2026-12-09).
  */
 function AnswerFace() {
-  const { high } = useContrast() // LIE in Case File Beige in high contrast
+  const { high } = useContrast() // the lips and LIE in Case File Beige in high contrast
+  // The lips at the top (as the question card's art); "Answer your rival…" grouped with LIE under
+  // it, centred on the card (the face is the positioning box).
   return (
     <>
-      <div className="relative flex w-full flex-col items-center gap-[24px] p-[7px]">
-        <img src={answerLips} alt="" draggable={false} className="h-[44px] w-[80.5px] select-none" />
+      <div className="relative flex w-[250px] flex-1 flex-col items-center">
+        <img src={high ? answerLipsBeige : answerLips} alt="" draggable={false} className="h-[44px] w-[80.5px] shrink-0 select-none" />
+      </div>
+      <div className="absolute top-1/2 left-1/2 flex w-[250px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[24px]">
         <p className="trim-cap text-center font-serif text-[16px] leading-[1.3] font-semibold">
           Answer your rival. Your
           <br />
           instructions are to;
         </p>
+        <img src={high ? answerLieBeige : answerLie} alt="Lie" draggable={false} className="h-[62px] w-[151.4px] select-none" />
       </div>
-      <img src={high ? answerLieBeige : answerLie} alt="Lie" draggable={false} className="relative h-[62px] w-[151.4px] select-none" />
     </>
   )
 }

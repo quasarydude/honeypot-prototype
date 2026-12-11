@@ -49,13 +49,13 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
         decoding="async"
         fetchPriority="high"
         // Raised (taller than the screen, top above it) so the lips sit level with the HONEYPOT logo.
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+165px)] w-full object-cover"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(100%+195px)] w-full object-cover"
         initial={{ scale: 1.12 }}
         animate={play ? { scale: 1 } : undefined}
         transition={{ duration: 2.6, ease }}
       />
-      {/* Scrim: Black Tape at 66%, multiplied, over the photo, so the type reads. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-black-tape/66 mix-blend-multiply" />
+      {/* Scrim: Black Tape at 75%, multiplied, over the photo, so the type reads. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-black-tape/75 mix-blend-multiply" />
 
       {/* Menu (129:235) */}
       <motion.nav

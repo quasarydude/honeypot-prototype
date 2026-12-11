@@ -43,6 +43,7 @@
   --color-commie-red: #d70c3e;   /* Commie Red */
   --color-black-tape: #1b1b1b;   /* Black Tape */
   --color-case-file-beige: #f0e1d4; /* Case File Beige */
+  --color-charcoal: #828282;     /* Charcoal: the instructional lines around the cards */
 
   --font-display: 'TAY Wingman', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Prelom', ui-serif, Georgia, serif;
@@ -112,6 +113,14 @@ html.hc button.bg-commie-red {
 }
 html.hc button.border-commie-red {
   border-color: var(--color-case-file-beige) !important;
+}
+/* Red backdrops printed on the cream pages that go Black Tape (the "Your tactic:" label). */
+html.hc .hc-black {
+  background-color: var(--color-black-tape) !important;
+}
+/* The Charcoal instructional lines go Case File Beige, for contrast. */
+html.hc .text-charcoal {
+  color: var(--color-case-file-beige) !important;
 }
 /* Other red marks that go beige (the handbook's page dots). */
 html.hc .hc-beige {

@@ -13,7 +13,7 @@ export const TACTIC_INSTRUCTION = 'Delicately swipe down to unwrap your tactic f
 export function TacticHeading({ children }: { children: ReactNode }) {
   return (
     <div className="absolute top-[76px] left-[58px] flex w-[300px] flex-col items-start gap-[12px]">
-      <p className="trim-cap rounded-[2px] bg-commie-red p-[7px] font-serif text-[18px] leading-none font-semibold text-case-file-beige">
+      <p className="hc-black trim-cap rounded-[2px] bg-commie-red p-[7px] font-serif text-[18px] leading-none font-semibold text-case-file-beige">
         Your tactic:
       </p>
       <div className="w-full font-serif text-[17px] leading-[1.3] font-semibold text-commie-red">{children}</div>
@@ -25,7 +25,8 @@ export function TacticHeading({ children }: { children: ReactNode }) {
 // between the instruction's last baseline (y 154) and the foot of the page. (The drawing is centred
 // in its image.) The foil pack rests a little lower, but still covers all of it.
 const TEXT_BOTTOM = 154
-const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254, h: 339 }
+// Drawn at 85% (as the handbook's mission art, user 2026-12-12), about the same centre.
+const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254 * 0.85, h: 339 * 0.85 }
 
 /**
  * The lipstick illustration, printed on the instruction page where the foil pack lands (the
