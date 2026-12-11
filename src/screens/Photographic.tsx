@@ -1,6 +1,5 @@
 import { motion, type Variants } from 'motion/react'
 import introBackground from '../assets/intro-background.jpg'
-import { Grain } from '../components/Grain.tsx'
 import { Wordmark } from '../components/Wordmark.tsx'
 import { Redact } from '../components/Redact.tsx'
 import { PillButton } from '../components/PillButton.tsx'
@@ -42,8 +41,7 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
   return (
     <main className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden bg-black-tape pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       {/* Background (1205:2388). The blur is baked into the image. Shown from the first frame
-          (no fade); it settles from slightly enlarged, then stays still. Its grain is a separate
-          layer that never moves or scales (see Grain). */}
+          (no fade); it settles from slightly enlarged, then stays still. Its grain is baked in. */}
       <motion.img
         src={introBackground}
         alt=""
@@ -56,9 +54,8 @@ export function Photographic({ onStart, play = true }: { onStart?: () => void; p
         animate={play ? { scale: 1 } : undefined}
         transition={{ duration: 2.6, ease }}
       />
-      {/* Scrim: Black Tape at 66%, multiplied, over the photo, so the type reads; still, under the grain. */}
+      {/* Scrim: Black Tape at 66%, multiplied, over the photo, so the type reads. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-black-tape/66 mix-blend-multiply" />
-      <Grain />
 
       {/* Menu (129:235) */}
       <motion.nav
