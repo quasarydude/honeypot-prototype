@@ -14,6 +14,8 @@ import charm from '../assets/booklet/charm.png'
 import charmAccessible from '../assets/booklet/charm-accessible.png'
 import cheers from '../assets/booklet/cheers.png'
 import conversation from '../assets/booklet/conversation.png'
+import conversationAccessible from '../assets/booklet/conversation-accessible.png'
+import operativeAccessible from '../assets/booklet/operative-accessible.png'
 import cover from '../assets/booklet/cover.webp'
 import lipstick from '../assets/foil/lipstick.png'
 import paper from '../assets/booklet/paper.jpg'
@@ -112,6 +114,7 @@ const display = (text: string): Line => ({ style: 'display', text })
 const MISSIONS: Mission[] = [
   {
     art: operative,
+    artHigh: operativeAccessible,
     artWidth: 254, // the wrist runs to the edge: shown whole
     layout: 'spread',
     width: 274,
@@ -133,6 +136,7 @@ const MISSIONS: Mission[] = [
   },
   {
     art: conversation,
+    artHigh: conversationAccessible,
     artWidth: 254, // the drawing runs edge to edge: shown whole
     layout: 'spread',
     width: 310,
@@ -569,7 +573,7 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
 /** The mission illustrations' size, as a share of their Figma size. */
-const ART_SCALE = 0.85
+const ART_SCALE = 0.85 * 0.85 // 85%, then 85% again (user, 2026-12-12)
 
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
@@ -584,7 +588,7 @@ function MissionPage({ mission, start, curl }: { mission: Mission; start: boolea
         style={{ height: spread ? 514 : 566 }}
       >
         {/* 212 × 339 window on the illustration (cropped at the sides, as in Figma). */}
-        {/* Drawn at 85% (user, 2026-12-12), centred in its original 339px band so the copy stays put. */}
+        {/* Drawn smaller (ART_SCALE), centred in its original 339px band so the copy stays put. */}
         <div className="flex h-[339px] shrink-0 items-center justify-center">
           <img
             src={(high && mission.artHigh) || mission.art}

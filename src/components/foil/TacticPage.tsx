@@ -25,8 +25,8 @@ export function TacticHeading({ children }: { children: ReactNode }) {
 // between the instruction's last baseline (y 154) and the foot of the page. (The drawing is centred
 // in its image.) The foil pack rests a little lower, but still covers all of it.
 const TEXT_BOTTOM = 154
-// Drawn at 85% (as the handbook's mission art, user 2026-12-12), about the same centre.
-const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254 * 0.85, h: 339 * 0.85 }
+// Drawn at 85% of 85%, as the handbook's mission art (user, 2026-12-12), about the same centre.
+const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254 * 0.85 * 0.85, h: 339 * 0.85 * 0.85 }
 
 /**
  * The lipstick illustration, printed on the instruction page where the foil pack lands (the

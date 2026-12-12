@@ -45,9 +45,9 @@ export function Accessibility({ onClose }: { onClose: () => void }) {
       <div className="flex w-full flex-1 flex-col items-center gap-[40px] px-6 pt-[40px]">
         <div className="flex w-full max-w-[354px] flex-col gap-[16px]">
           <Redact as="p" className="trim-cap font-display text-[12px] leading-none tracking-[1.2px] text-commie-red uppercase" delay={0.1}>
-            Text colour
+            Experience colour
           </Redact>
-          <div role="radiogroup" aria-label="Text colour" className="flex flex-col gap-[14px]">
+          <div role="radiogroup" aria-label="Experience colour" className="flex flex-col gap-[14px]">
             {OPTIONS.map((o) => {
               const on = o.high === high
               return (
