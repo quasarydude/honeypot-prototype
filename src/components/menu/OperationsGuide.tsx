@@ -5,7 +5,8 @@ import { Redact } from '../Redact.tsx'
 import { useContrast } from '../contrast.tsx'
 import tornCard from '../../assets/guide/torn-card.png'
 import tornLips from '../../assets/guide/torn-lips.svg'
-import handRed from '../../assets/guide/hand-red.png'
+import redMartini from '../../assets/guide/red-martini.png'
+import conversate from '../../assets/booklet/conversation.png'
 import backPaper from '../../assets/guide/tactic-back-paper.png'
 import backSnake from '../../assets/guide/tactic-back-snake.svg'
 import backSnakeBlack from '../../assets/guide/tactic-back-snake-black.svg'
@@ -28,6 +29,7 @@ import stampDagger from '../../assets/guide/stamp-dagger.svg'
  */
 
 type Page = {
+  /** The page's name: not shown (user, 2026-12-12), but names its dot and the page for screen readers. */
   eyebrow: string
   /** Several strings: Figma's hand-broken lines, one per line. */
   title: string | string[]
@@ -128,11 +130,15 @@ function TacticPair() {
   )
 }
 
-/** The red hand (HandRed), 140px from the top, centred. */
-function Hand() {
+/** The red martini (redmartini.png, standing in for Figma's red hand for now, user 2026-12-12),
+ *  from 130px down, centred. The drawing has some margin in its image, so the box is a little
+ *  taller than the hand's. */
+const MARTINI_H = 190
+const MARTINI_W = (MARTINI_H * 2064) / 2752
+function Hand({ src = redMartini }: { src?: string }) {
   return (
-    <At left={202 - 131.438 / 2} top={140} w={131.438} h={170}>
-      <img src={handRed} alt="" draggable={false} className="size-full object-cover mix-blend-screen select-none" />
+    <At left={202 - MARTINI_W / 2} top={130} w={MARTINI_W} h={MARTINI_H}>
+      <img src={src} alt="" draggable={false} className="size-full object-contain select-none" />
     </At>
   )
 }
@@ -182,32 +188,32 @@ function Stamps() {
 const PAGES: Page[] = [
   {
     eyebrow: 'The game',
-    title: ['Conversation is', 'your greatest weapon.'], // broken after "is", as in Figma
+    title: 'In this GAME conversation is your greatest weapon.',
     body: ['Derail, confuse and mislead your opposing agent - without them doing the same to you.', 'There are 3 key components to the game - Tactics, Questions, Answers.'],
     gap: 48,
     art: <TornCard />,
   },
   {
     eyebrow: 'Tactics',
-    title: 'Tactics are a guide for how to act during the engagement.',
+    title: 'TACTICS are a guide for how to act during the engagement.',
     body: ['Use your tactic throughout conversation to shape your approach in the game.'],
     gap: 48,
     art: <TacticPair />,
   },
   {
     eyebrow: 'Questions',
-    title: 'A question is posed to the opposing agent.',
+    title: 'A QUESTION is posed to the opposing agent.',
     body: [
       'They will be under instructions to tell the truth, lie, or give a half truth.',
       'Listen carefully to work out which is which. Ask probing questions to get to the truth.',
       'Then make your decision; a lie, the truth or half truth?',
     ],
     gap: 42,
-    art: <Hand />,
+    art: <Hand src={conversate} />, // the handbook's conversate drawing (user, 2026-12-12)
   },
   {
     eyebrow: 'Answers',
-    title: 'When it’s your turn, you’ll be asked a question by your opposing agent.',
+    title: 'For your turn, you’ll ANSWER a question by your opposing agent.',
     body: [
       'You will receive one of three orders from HQ on how to respond:',
       'TRUTH: Honest. The whole truth. But make them think you’re lying.',
@@ -229,17 +235,24 @@ const PAGES: Page[] = [
   },
   {
     eyebrow: 'End game',
-    title: 'The game track points for each encounter.',
+    title: 'The game track POINTS for each encounter.',
     body: ['After 5 rounds, the points determine which agent has successfully outplayed the other.', 'As to what happens next? That’s for the two of you to decide...'],
     gap: 42,
     art: <Stamps />,
   },
 ]
 
+// Only the titles take the marker reveal (user, 2026-12-12): the number and body fade in.
+const fadeIn = (seen: boolean, delay: number) => ({
+  initial: { opacity: 0 },
+  animate: { opacity: seen ? 1 : 0 },
+  transition: { duration: 0.5, delay, ease: 'easeOut' as const },
+})
+
 // The dots sit 48px off the bottom; the copy ends 64px above them.
 const DOTS_BOTTOM = 'max(48px, env(safe-area-inset-bottom))'
 
-function GuidePage({ page, seen }: { page: Page; seen: boolean }) {
+function GuidePage({ page, number, seen }: { page: Page; number: number; seen: boolean }) {
   return (
     <div className="relative h-full w-full shrink-0 overflow-hidden">
       {page.art}
@@ -248,11 +261,17 @@ function GuidePage({ page, seen }: { page: Page; seen: boolean }) {
         style={{ bottom: `calc(${DOTS_BOTTOM} + 8px + 64px)`, gap: page.gap }}
       >
         <div className="flex flex-col items-center gap-[24px]">
-          <Redact as="p" className="trim-cap font-display text-[16px] leading-[1.52] uppercase" start={seen} ignoreView>
-            {page.eyebrow}
-          </Redact>
+          {/* The page number, in a filled 32px circle (user, 2026-12-12). No eyebrow under it. */}
+          <motion.span
+              aria-hidden
+              className="flex size-[32px] items-center justify-center rounded-full bg-case-file-beige font-display text-[14px] leading-none text-black-tape"
+              {...fadeIn(seen, 0)}
+            >
+              {/* Trimmed to the cap height, so the figure sits in the circle's optical middle. */}
+              <span className="trim-cap leading-none">{number}</span>
+            </motion.span>
           <div style={{ width: page.titleWidth ?? 320 }}>
-            <h3 className="trim-cap font-serif text-[26px] leading-none font-bold">
+            <h3 className="trim-cap font-serif text-[24px] leading-[1.15] font-bold text-case-file-beige">
               {[page.title].flat().map((line, i) => (
                 <Redact key={i} as="span" className="block" start={seen} delay={0.08 + i * 0.08} ignoreView>
                   {line}
@@ -262,11 +281,11 @@ function GuidePage({ page, seen }: { page: Page; seen: boolean }) {
           </div>
         </div>
         {/* A blank 1.3 line between paragraphs, as in Figma: ~31px between the trimmed lines. */}
-        <div className="flex w-full flex-col gap-[31px]">
+        <div className="flex w-full flex-col gap-[31px] text-charcoal">
           {page.body.map((para, i) => (
-            <Redact key={i} as="p" className="trim-cap font-serif text-[16px] leading-[1.3] font-medium" start={seen} delay={0.16 + i * 0.08} ignoreView>
+            <motion.p key={i} className="trim-cap font-serif text-[16px] leading-[1.3] font-medium" {...fadeIn(seen, 0.3 + i * 0.1)}>
               {para}
-            </Redact>
+            </motion.p>
           ))}
         </div>
       </div>
@@ -326,14 +345,17 @@ export function OperationsGuide({ onClose }: { onClose: () => void }) {
         >
           {PAGES.map((page, i) => (
             <div key={page.eyebrow} className="h-full" style={{ width }} aria-hidden={i !== index}>
-              <GuidePage page={page} seen={seen.has(i)} />
+              <GuidePage page={page} number={i + 1} seen={seen.has(i)} />
             </div>
           ))}
         </motion.div>
       </div>
 
-      {/* Close: where the menu's × sits. */}
-      <nav className="absolute inset-x-0 top-0 flex justify-end px-6 pt-[max(24px,env(safe-area-inset-top))]">
+      {/* Top bar: the heading in the round pill's styling, as on Accessibility (one step darker than this Black Tape screen, so it still reads), opposite the ×. */}
+      <nav className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-6 pt-[max(24px,env(safe-area-inset-top))]">
+        <h2 className="flex h-[36px] items-center rounded-full bg-[#131212] px-[16px] font-display text-[12px] whitespace-nowrap text-commie-red uppercase">
+          <span className="cta-label trim-cap leading-none">Operations guide</span>
+        </h2>
         <motion.button
           type="button"
           aria-label="Back to the menu"
@@ -356,7 +378,7 @@ export function OperationsGuide({ onClose }: { onClose: () => void }) {
               aria-selected={i === index}
               aria-label={page.eyebrow}
               onClick={() => setIndex(i)}
-              className="hc-beige h-[8px] cursor-pointer rounded-full bg-commie-red"
+              className="hc-beige h-[8px] cursor-pointer rounded-full bg-charcoal"
               initial={false}
               animate={{ width: i === index ? 30 : 8 }}
               transition={{ duration: 0.35, ease }}
