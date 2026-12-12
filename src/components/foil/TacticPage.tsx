@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import lipstick from '../../assets/foil/lipstick.png'
-import { PAGE_H, PAGE_W } from '../booklet/settings.ts'
+import { ART_SCALE, PAGE_H, PAGE_W } from '../booklet/settings.ts'
 
 /** The instruction shown under "Your tactic:" until the wrapper is opened. */
 export const TACTIC_INSTRUCTION = 'Delicately swipe down to unwrap your tactic for this mission.'
@@ -26,7 +26,7 @@ export function TacticHeading({ children }: { children: ReactNode }) {
 // in its image.) The foil pack rests a little lower, but still covers all of it.
 const TEXT_BOTTOM = 154
 // Drawn at 85% of 85%, as the handbook's mission art (user, 2026-12-12), about the same centre.
-const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254 * 0.85 * 0.85, h: 339 * 0.85 * 0.85 }
+const MARKER = { x: PAGE_W / 2, y: (TEXT_BOTTOM + PAGE_H) / 2, w: 254 * ART_SCALE, h: 339 * ART_SCALE }
 
 /**
  * The lipstick illustration, printed on the instruction page where the foil pack lands (the

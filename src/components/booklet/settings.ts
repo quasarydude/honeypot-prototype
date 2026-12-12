@@ -41,3 +41,7 @@ export const PAGE_H = 644 // the cover photo's proportions
 export const OVERHANG = 6
 export const COVER_W = PAGE_W + OVERHANG
 export const COVER_H = PAGE_H + OVERHANG * 2
+
+/** The handbook's illustrations (mission pages, riffled pages, the tactic page's lipstick), as a
+ *  share of their Figma size: 85%, then 85% again (user, 2026-12-12). One value so they all match. */
+export const ART_SCALE = 0.85 * 0.85

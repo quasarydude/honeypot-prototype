@@ -21,6 +21,7 @@ import lipstick from '../assets/foil/lipstick.png'
 import paper from '../assets/booklet/paper.jpg'
 import { Leaf, turnLeaf, type LeafState } from '../components/booklet/Leaf.tsx'
 import { RIFFLE_ART, RifflePage } from '../components/booklet/RifflePage.tsx'
+import { ART_SCALE } from '../components/booklet/settings.ts'
 import { CoverFront, CoverInside, Paper, SpineGutter } from '../components/booklet/Pages.tsx'
 import { COVER_H, COVER_W, OVERHANG, PAGE_H, PAGE_W, SCENE } from '../components/booklet/settings.ts'
 import { Redact } from '../components/Redact.tsx'
@@ -572,9 +573,6 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
 }
 
 /** Turns a leaf to `to` (1 = onto the left, 0 = back onto the right), then the landing wobble. */
-/** The mission illustrations' size, as a share of their Figma size. */
-const ART_SCALE = 0.85 * 0.85 // 85%, then 85% again (user, 2026-12-12)
-
 /** Mission page layout (1121:9163 / 1135:9538 / 1135:9578): illustration + copy, redacted until the page is first shown. */
 function MissionPage({ mission, start, curl }: { mission: Mission; start: boolean; curl?: MotionValue<number> }) {
   // Lines un-redact top to bottom, one after another.
