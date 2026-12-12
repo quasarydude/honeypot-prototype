@@ -3,8 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { TOP_BAR } from './RoundStatus.tsx'
 import askPaper from '../../assets/foil/ask-card.webp'
 import conversation from '../../assets/booklet/conversation.png'
+import conversationAccessible from '../../assets/booklet/conversation-accessible.png'
 import waitingPaper from '../../assets/ask/waiting-card.webp'
 import waitingMartini from '../../assets/ask/waiting-martini.webp'
+import waitingMartiniBeige from '../../assets/ask/waiting-martini-beige.png'
 import { useContrast, useLiveRed } from '../contrast.tsx'
 import answerLips from '../../assets/ask/answer-lips.svg'
 import answerLipsBeige from '../../assets/ask/answer-lips-beige.svg'
@@ -228,7 +230,7 @@ export function AskCard({
           {/* The conversation illustration. The drawing sits halfway between the card's top edge and
               the eyebrow. (The file is blank for 14px above the drawing at this size, hence the
               negative margin.) */}
-          <img src={conversation} alt="" draggable={false} className="-mt-[14.5px] h-[162px] w-[121.5px] shrink-0 select-none" />
+          <img src={high ? conversationAccessible : conversation} alt="" draggable={false} className="-mt-[14.5px] h-[162px] w-[121.5px] shrink-0 select-none" />
           {/* Eyebrow and question, styled and spaced as the tactic card's "INSTRUCTIONS,". */}
           <div className="flex w-[250px] flex-col gap-[16px] leading-none">
             <p className="trim-cap font-serif text-[14px] font-medium">QUESTION THEM</p>
@@ -249,7 +251,7 @@ export function AskCard({
             Awaiting rival action.
           </p>
           <img
-            src={waitingMartini}
+            src={high ? waitingMartiniBeige : waitingMartini} // beigemartini in high contrast
             alt=""
             draggable={false}
             className="absolute top-1/2 left-1/2 h-[170px] w-[107.7px] -translate-x-1/2 -translate-y-1/2 select-none"
