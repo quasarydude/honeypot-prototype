@@ -96,6 +96,11 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
   const regRef = useRef<HTMLCanvasElement>(null)
   const [registered, setRegistered] = useState(false) // ® shown (the text animation has finished)
   const [revealing, setRevealing] = useState(false)
+  // The splash's ground: Black Tape, unless the browser decodes the flag video's own near-black
+  // lighter than that (iOS does), in which case it takes the video's, so the video's square
+  // can't show. Read off the first frames drawn (see drawFlag).
+  const [ground, setGround] = useState(BLACK_TAPE)
+  const groundRef = useRef(BLACK_TAPE)
 
   useEffect(() => {
     // Warm the first screen's background and fonts so it's ready the moment it's uncovered
@@ -141,13 +146,33 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
     mask.height = fh
     const maskCtx = mask.getContext('2d')!
     let masked = false
+    let sampled = 0 // frames of video drawn so far, while the ground is still being read
     const drawFlag = () => {
       fctx.globalCompositeOperation = 'copy'
-      fctx.fillStyle = BLACK_TAPE
+      fctx.fillStyle = groundRef.current
       fctx.fillRect(0, 0, fw, fh)
       if (video.readyState >= 2) {
         fctx.globalCompositeOperation = 'lighten'
         fctx.drawImage(video, 0, 0, fw, fh)
+        // Over the first few frames (before the scribble), read the frame's corner: the video's
+        // ground as this browser decodes it (lightened onto the fill, so never darker than Black
+        // Tape). If it's lighter, that becomes the ground everywhere on the splash.
+        if (!masked && sampled < 6) {
+          sampled++
+          try {
+            const d = fctx.getImageData(2, 2, 8, 8).data
+            let r = 0, g = 0, b = 0
+            for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2] }
+            const n = d.length / 4
+            const hex = '#' + [r, g, b].map((c) => Math.round(c / n).toString(16).padStart(2, '0')).join('')
+            if (hex !== groundRef.current && Math.max(r, g, b) / n < 64) { // still near-black: a sane read
+              groundRef.current = hex
+              setGround(hex)
+            }
+          } catch {
+            sampled = 6 // can't read the canvas: keep Black Tape
+          }
+        }
       }
       if (masked) {
         fctx.globalCompositeOperation = 'destination-out'
@@ -176,7 +201,7 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       view.width = W
       view.height = H
       const ctx = view.getContext('2d')!
-      ctx.fillStyle = BLACK_TAPE
+      ctx.fillStyle = groundRef.current
       ctx.fillRect(0, 0, W, H)
       if (text) {
         const r = text.rect
@@ -277,7 +302,7 @@ export function Splash({ onReveal, onDone }: { onReveal: () => void; onDone: () 
       ref={sectionRef}
       aria-label="Honeypot"
       className="absolute inset-0 z-50"
-      style={{ background: revealing ? 'transparent' : BLACK_TAPE }}
+      style={{ background: revealing ? 'transparent' : ground }}
     >
       {/* The flag video, centred (by its waving area): it plays here, invisibly, and is shown
           through the flag canvas below (which sits exactly over it). */}

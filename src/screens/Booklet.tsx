@@ -30,7 +30,7 @@ import { useContrast, useLiveRed } from '../components/contrast.tsx'
 import { PageCurl } from '../components/booklet/PageCurl.tsx'
 import { MenuIcon } from '../components/Icons.tsx'
 import { useMenu } from '../components/menu/Menu.tsx'
-import { PackMarker, TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
+import { TACTIC_INSTRUCTION, TacticHeading } from '../components/foil/TacticPage.tsx'
 import { requestMotionAccess } from '../components/foil/motionAccess.ts'
 
 /**
@@ -445,7 +445,6 @@ function BookletScene({ onAccept }: { onAccept?: () => void }) {
                     {TACTIC_INSTRUCTION}
                   </Redact>
                 </TacticHeading>
-                <PackMarker />
               </Paper>
             </motion.div>
 

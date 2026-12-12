@@ -5,8 +5,8 @@ import { Redact } from '../Redact.tsx'
 import { useContrast } from '../contrast.tsx'
 import tornCard from '../../assets/guide/torn-card.png'
 import tornLips from '../../assets/guide/torn-lips.svg'
-import redMartini from '../../assets/guide/red-martini.png'
-import conversate from '../../assets/booklet/conversation.png'
+import beigeMartini from '../../assets/ask/waiting-martini-beige.png'
+import conversate from '../../assets/booklet/conversation-accessible.png'
 import backPaper from '../../assets/guide/tactic-back-paper.png'
 import backSnake from '../../assets/guide/tactic-back-snake.svg'
 import backSnakeBlack from '../../assets/guide/tactic-back-snake-black.svg'
@@ -130,14 +130,18 @@ function TacticPair() {
   )
 }
 
-/** The red martini (redmartini.png, standing in for Figma's red hand for now, user 2026-12-12),
- *  from 130px down, centred. The drawing has some margin in its image, so the box is a little
- *  taller than the hand's. */
-const MARTINI_H = 190
-const MARTINI_W = (MARTINI_H * 2064) / 2752
-function Hand({ src = redMartini }: { src?: string }) {
+/** The illustration on pages 3–5, centred: the accessible versions in both modes (user,
+ *  2026-12-12). The beige martini (beigemartini.png, standing in for Figma's red hand) is cropped
+ *  to the drawing, so it takes a 160px box from 150px down; the conversate drawing has margin in
+ *  its 3:4 image, so it takes a 190px box from 130px down. Both drawings land about the same size. */
+const ART = {
+  martini: { top: 150, h: 160, w: (160 * 380) / 600 },
+  framed: { top: 130, h: 190, w: (190 * 3) / 4 },
+}
+function Hand({ src = beigeMartini }: { src?: string }) {
+  const box = src === beigeMartini ? ART.martini : ART.framed
   return (
-    <At left={202 - MARTINI_W / 2} top={130} w={MARTINI_W} h={MARTINI_H}>
+    <At left={202 - box.w / 2} top={box.top} w={box.w} h={box.h}>
       <img src={src} alt="" draggable={false} className="size-full object-contain select-none" />
     </At>
   )
@@ -209,7 +213,7 @@ const PAGES: Page[] = [
       'Then make your decision; a lie, the truth or half truth?',
     ],
     gap: 42,
-    art: <Hand src={conversate} />, // the handbook's conversate drawing (user, 2026-12-12)
+    art: <Hand src={conversate} />, // the accessible conversate drawing, in both modes
   },
   {
     eyebrow: 'Answers',

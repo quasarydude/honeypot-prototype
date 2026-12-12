@@ -16,7 +16,6 @@ import { MenuIcon } from "../components/Icons.tsx";
 import { useMenu } from "../components/menu/Menu.tsx";
 import { Redact } from "../components/Redact.tsx";
 import {
-  PackMarker,
   TACTIC_INSTRUCTION,
   TacticHeading,
 } from "../components/foil/TacticPage.tsx";
@@ -222,8 +221,6 @@ export function Foil() {
                         {TACTIC_INSTRUCTION}
                       </Redact>
                     </TacticHeading>
-                    {/* Gone once the pack has landed on it, so it isn't there when the pack is opened. */}
-                    {!packLanded && <PackMarker />}
                   </Paper>
                 }
                 back={<Paper side="left" />}
