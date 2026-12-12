@@ -46,9 +46,11 @@ export function Menu({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
   return <AnimatePresence>{isOpen && <MenuPanel key="menu" onClose={onClose} />}</AnimatePresence>
 }
 
-/** Quit game: start the whole experience again from the splash (fresh rounds and all). */
+/** Quit game: start again from the home screen (fresh rounds and all), skipping the MNST splash:
+ *  any hash but none skips it (see App), and #home lands on the home screen. */
 function quitGame() {
-  location.replace(location.pathname + location.search)
+  location.replace(location.pathname + location.search + '#home')
+  location.reload() // replace() alone only changes the hash when it's the same page
 }
 
 function MenuPanel({ onClose }: { onClose: () => void }) {

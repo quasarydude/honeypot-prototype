@@ -9,7 +9,8 @@ import { Answer } from './screens/Answer.tsx'
 import { Menu, MenuProvider } from './components/menu/Menu.tsx'
 import { ContrastProvider } from './components/contrast.tsx'
 
-// Screens are addressed by the URL hash (#booklet), so any screen can be linked directly.
+// Screens are addressed by the URL hash (#booklet), so any screen can be linked directly. No hash:
+// the splash, then the home screen; #home (or any unknown hash): the home screen, no splash.
 const readScreen = () => location.hash.replace('#', '') || 'intro'
 
 export default function App() {
